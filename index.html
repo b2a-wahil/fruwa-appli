@@ -44,6 +44,8 @@
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+/* Évite le zoom de l'iPhone quand on tape deux fois vite (sur +, −, boutons…) ; le zoom à deux doigts reste possible */
+html,body,button,a,input,select,label,[data-act]{touch-action:manipulation}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;padding-bottom:84px}
 body.appmode{background:var(--page);padding-bottom:0}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
