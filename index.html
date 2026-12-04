@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FRUWA</title>
-<meta name="theme-color" content="#FBF6EE">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap">
 <style>
 /* Layout: one page = site + mobile app (#app) + admin (#admin), all reading the same data. Mobile-first shop, sticky header, phone frame for the app. */
 :root{
@@ -382,6 +382,114 @@ body.appmode .toast{bottom:24px}
 .mail .mh{background:var(--green);color:#fff;padding:10px 14px;font-weight:800}
 .mail .mb{padding:14px;display:grid;gap:6px;font-size:.92rem}
 .tour td,.tour th{vertical-align:top}
+
+/* ===== Ambiance « marché chaleureux » de l'application ===== */
+.screen{--kraft-bg:#F4EADA;--card:#FFFBF4;--card-line:#E8D8BE;--crate:#EFE0C6;--chalk:#24342B;--hand:"Caveat","Segoe Print",cursive;--price:#B4561A;
+  background:var(--kraft-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.screen .ap-view{gap:16px}
+.ap-awning{margin:-4px -18px 0;height:34px;flex:none;background:
+  radial-gradient(circle at 50% 0,transparent 0 0) ,
+  repeating-linear-gradient(90deg,var(--green) 0 32px,#FFF6E8 32px 64px);
+  -webkit-mask:radial-gradient(16px at 16px 18px,#000 98%,transparent) 0 0/32px 34px repeat-x,linear-gradient(#000 0 0) 0 0/100% 18px no-repeat;
+  mask:radial-gradient(16px at 16px 18px,#000 98%,transparent) 0 0/32px 34px repeat-x,linear-gradient(#000 0 0) 0 0/100% 18px no-repeat;
+  filter:drop-shadow(0 3px 2px rgba(60,40,15,.18))}
+.ap-hand{font-family:var(--hand);font-weight:700;color:var(--orange-text);font-size:1.25rem;line-height:1}
+.screen .ap-logo{font-size:1.9rem}
+.screen .ap-banner{background:var(--chalk);color:#F5EFE3;border-radius:14px;padding:14px 16px;border:5px solid #9C7650;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 6px 14px -8px rgba(60,40,15,.5);font-family:var(--hand);font-size:1.45rem;line-height:1.15;font-weight:600}
+.screen .ap-banner b{color:#FFC27A;font-weight:700}
+.screen .ap-search{background:var(--card);border:1.5px solid var(--card-line);border-radius:999px}
+.screen .ap-tile{background:var(--card);border:1.5px solid var(--card-line);border-radius:18px;padding:12px 4px 10px;font-size:.85rem;box-shadow:0 3px 0 var(--card-line)}
+.screen .ap-tile svg{width:48px;height:48px}
+.screen .ap-sec h3{font-size:1.25rem}
+.screen .ap-sec button{font-family:var(--hand);font-size:1.25rem;color:var(--green)}
+.screen .ap-mini{width:140px;background:var(--card);border:1.5px solid var(--card-line);border-radius:18px;box-shadow:0 3px 0 var(--card-line)}
+.screen .ap-mini .ph{background:radial-gradient(ellipse at 50% 35%,#FFF8EC,var(--crate));height:92px}
+.screen .ap-mini span,.ap-card2 .price{font-family:var(--hand);font-weight:700;font-size:1.3rem;color:var(--price);line-height:1}
+.ap-card2 .price i{font-style:normal;font-size:1rem;color:var(--muted)}
+.screen .ap-fw{background:linear-gradient(135deg,#FCE3C8,#F8D2A8);border:1.5px solid #EDBE8A}
+.ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ap-card2{background:var(--card);border:1.5px solid var(--card-line);border-radius:18px;padding:8px 8px 10px;display:grid;gap:2px;cursor:pointer;box-shadow:0 3px 0 var(--card-line);position:relative;min-width:0}
+.ap-card2 .ph{background:radial-gradient(ellipse at 50% 35%,#FFF8EC,var(--crate));border-radius:13px;height:104px;display:grid;place-items:center;margin-bottom:6px}
+.ap-card2 small{color:var(--muted);font-size:.7rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-card2 b{font-size:.98rem;line-height:1.15}
+.ap-card2 .pr{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px}
+.ap-card2.out{opacity:.6}
+.screen .ap-plus{box-shadow:0 2px 0 #B4561A}
+.screen .ap-row .ph{background:radial-gradient(ellipse at 50% 35%,#FFF8EC,var(--crate))}
+.screen .ap-chips button{background:var(--card);border-color:var(--card-line)}
+.screen .ap-chips button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.screen .ap-sum,.screen .ap-list{background:var(--card);border:1.5px solid var(--card-line)}
+.screen .ap-card{background:var(--card);border-color:var(--card-line)}
+.screen .ap-tabbar{background:#FFFBF4;border-top:1.5px solid var(--card-line)}
+.screen .ap-tabbar button[aria-current="page"]::before{content:"";position:absolute;inset:0 14% auto;height:3px;border-radius:0 0 3px 3px;background:var(--orange);top:-9px}
+.screen .ap-sheet{background:var(--card)}
+.screen .ap-sheet .heroimg{background:radial-gradient(ellipse at 50% 35%,#FFF8EC,var(--crate))!important}
+
+/* ===== Mode jour (épicerie moderne) et mode nuit (premium sombre) de l'application ===== */
+/* ---------- B : épicerie moderne ---------- */
+body .screen{background:#FFFFFF;--hand:Figtree,sans-serif;--card:#FFFFFF;--card-line:#EEF0EC;--price:#18261C}
+body .ap-awning{display:none}
+body .ap-hand{font-family:Figtree;font-size:.95rem;color:var(--muted);font-weight:500}
+body .screen .ap-banner{font-family:Figtree;font-size:.95rem;border:0;background:linear-gradient(120deg,#246438,#2F8A4C);border-radius:20px;padding:16px 18px;box-shadow:0 10px 24px -14px #246438}
+body .screen .ap-banner b{color:#fff}
+body .screen .ap-search{background:#F3F5F2;border:0}
+body .screen .ap-tile,body .screen .ap-mini,body .ap-card2{border:0;box-shadow:0 6px 18px -10px rgba(20,40,25,.25)}
+body .screen .ap-mini .ph,body .ap-card2 .ph{background:color-mix(in srgb,var(--pc) 16%,#fff)}
+body .screen .ap-mini span,body .ap-card2 .price{font-family:'Bricolage Grotesque';font-size:1.05rem;font-weight:800}
+body .screen .ap-sec button{font-family:Figtree;font-size:.9rem}
+body .screen .ap-fw{background:#FEF3E8;border:0}
+body .screen .ap-chips button{background:#F3F5F2;border-color:transparent}
+body .screen .ap-chips button[aria-pressed="true"]{background:#246438;border-color:#246438;color:#fff}
+body .screen .ap-tabbar{background:#fff;border-top:1px solid #EEF0EC}
+body .screen .ap-plus{box-shadow:none;border-radius:12px}
+/* ---------- C : premium sombre (comme le film) ---------- */
+body.night{--bg:#0F1A14}
+body.night .screen{background:#0F1A14;color:#F4EFE6;--hand:Figtree,sans-serif;--card:#17251D;--card-line:#22352A;--price:#FFB067;--muted:#9FB0A4;--ink:#F4EFE6;--line:#22352A}
+body.night .demo-note{background:#2A1E12;color:#FFB067}
+body.night .ap-awning{display:none}
+body.night .ap-hand{font-family:Figtree;font-size:.95rem;color:#9FB0A4;font-weight:500}
+body.night .screen .ap-logo{color:#F4EFE6}
+body.night .screen .ap-banner{font-family:Figtree;font-size:.95rem;background:#17251D;border:1px solid #2C4434;color:#F4EFE6;box-shadow:none}
+body.night .screen .ap-banner b{color:#FFB067}
+body.night .screen .ap-search{background:#17251D;border:1px solid #22352A;color:#9FB0A4}
+body.night .screen .ap-search input{color:#F4EFE6}
+body.night .screen .ap-tile,body.night .screen .ap-mini,body.night .ap-card2{background:#17251D;border:1px solid #22352A;box-shadow:none;color:#F4EFE6}
+body.night .screen .ap-mini .ph,body.night .ap-card2 .ph{background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--pc) 28%,#17251D),#121E17 75%)}
+body.night .screen .ap-mini span,body.night .ap-card2 .price{font-family:'Bricolage Grotesque';font-size:1.05rem;font-weight:800}
+body.night .screen .ap-sec button{font-family:Figtree;font-size:.9rem;color:#FFB067}
+body.night .screen .ap-fw{background:linear-gradient(135deg,#3A2410,#22160A);border:1px solid #5A3818;color:#F4EFE6}
+body.night .screen .ap-fw b{color:#FFB067}
+body.night .screen .ap-chips button{background:#17251D;border-color:#22352A;color:#C9D1CA}
+body.night .screen .ap-chips button[aria-pressed="true"]{background:#E9822D;border-color:#E9822D;color:#fff}
+body.night .screen .ap-tabbar{background:#0B140F;border-top:1px solid #22352A}
+body.night .screen .ap-tabbar button{color:#7E8F83}
+body.night .screen .ap-tabbar button[aria-current="page"]{color:#FFB067}
+body.night .screen .ap-plus{box-shadow:none}
+body.night h2{color:#F4EFE6}
+
+/* Mode nuit : couleurs de base de l'appli */
+body.night{background:#0F1A14}
+body.night::before{background:#0F1A14}
+body.night .screen{--bg:#0F1A14;--soft:#17251D;--surface:#17251D;--green-soft:#1D3526;--orange-soft:#2E2013;--orange-text:#FFB067;--danger-soft:#3A1C18;--shade:rgba(0,0,0,.6)}
+body.night .screen input,body.night .screen select,body.night .screen textarea{background:#17251D!important;color:#F4EFE6!important;border-color:#2C4434!important}
+body.night .screen .ap-sheet{background:#131F18;color:#F4EFE6}
+body .screen .ap-sheet .heroimg{background:color-mix(in srgb,var(--pc) 16%,#fff)!important}
+body.night .screen .ap-sheet .heroimg{background:radial-gradient(circle at 50% 45%,#22382A,#131F18 75%)!important}
+body.night .screen .ap-sum,body.night .screen .ap-list,body.night .screen .ap-card,body.night .screen .panel{background:#17251D;border-color:#22352A;color:#F4EFE6}
+body.night .screen .ap-list > *{color:#F4EFE6;border-color:#22352A}
+body.night .screen .ap-row{border-color:#22352A}
+body.night .screen .ap-row .ph{background:#17251D}
+body.night .screen .ap-btn.ghost{background:#17251D;color:#F4EFE6}
+body.night .screen .ap-seg{background:#17251D}
+body.night .screen .ap-seg button[aria-pressed="true"]{background:#2C4434;color:#FFB067}
+body.night .screen .ap-step{border-color:#2C4434}
+body.night .screen .ap-step button{color:#8FD18A}
+body.night .screen .ap-timeline li::before,body.night .screen .ap-timeline li::after{background:#2C4434}
+body.night .screen .ap-timeline li.done::before,body.night .screen .ap-timeline li.done::after{background:#4FA864}
+body.night .screen a{color:#8FD18A}
+body.night .screen .ap-tile{color:#F4EFE6}
+body.night .demo-note{background:#2A1E12;color:#FFB067}
+.ap-seg.three{grid-template-columns:repeat(3,1fr)}
 @media print{#siteHeader,#cutoffBar,#siteFooter,#bottombar,.tabs,.noprint,.kpis,.cookie{display:none!important}}
 </style>
 
@@ -829,22 +937,64 @@ function mailHTML(o){ const d=amountDue(o);
 
 
 /* ================= VISUELS TEMPORAIRES ================= */
+/* Illustrations des fruits et légumes (dessins, pas des photos). Dégradés, reflets, feuilles et ombre au sol. */
+let SHN=0;
+function hexMix(c,t,k){ const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)); const a=p(c),b=p(t); return '#'+a.map((v,i)=>Math.round(v+(b[i]-v)*k).toString(16).padStart(2,'0')).join('') }
 function shape(p,w=96){
-  const c=p.color||'#9AA59C', leaf='<path d="M50 22c4-9 12-12 19-11-2 8-9 13-19 11z" fill="#3E8E41"/>';
-  const body={
-    round:`<circle cx="50" cy="56" r="30" fill="${c}"/>${leaf}`,
-    small:`<circle cx="36" cy="60" r="18" fill="${c}"/><circle cx="64" cy="60" r="18" fill="${c}"/><circle cx="50" cy="40" r="17" fill="${c}"/>`,
-    pear:`<path d="M50 24c9 0 11 12 14 20 6 14 10 22 4 32-7 10-29 10-36 0-6-10-2-18 4-32 3-8 5-20 14-20z" fill="${c}"/>${leaf}`,
-    long:`<path d="M18 70c10-6 40-30 58-46 6-5 12 2 8 8C70 50 42 72 26 80c-6 3-13-6-8-10z" fill="${c}"/>`,
-    oval:`<ellipse cx="50" cy="56" rx="24" ry="30" fill="${c}"/>`,
-    berry:`<path d="M50 84C30 70 24 50 32 38c6-8 30-8 36 0 8 12 2 32-18 46z" fill="${c}"/><path d="M38 34l12 6 12-6-6-6h-12z" fill="#3E8E41"/>`,
-    grape:[[50,36],[40,48],[60,48],[34,60],[50,60],[66,60],[42,72],[58,72],[50,84]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="${c}"/>`).join('')+'<path d="M50 28l6-10" stroke="#3E8E41" stroke-width="3"/>',
-    tall:`<ellipse cx="50" cy="62" rx="22" ry="26" fill="${c}"/><path d="M50 36l-12-20 8 6 4-12 4 12 8-6z" fill="#3E8E41"/>`,
-    nut:`<path d="M50 18c16 10 22 34 14 52-6 12-22 12-28 0-8-18-2-42 14-52z" fill="${c}"/><path d="M50 26c-4 14-4 30 0 44" stroke="rgba(0,0,0,.18)" stroke-width="3" fill="none"/>`,
-    olive:`<ellipse cx="38" cy="58" rx="13" ry="18" fill="${c}" transform="rotate(-20 38 58)"/><ellipse cx="62" cy="54" rx="13" ry="18" fill="${c}" transform="rotate(15 62 54)"/><path d="M30 30c10-8 26-10 40-4" stroke="#3E8E41" stroke-width="4" fill="none"/>`,
-    big:`<circle cx="50" cy="56" r="36" fill="${c}"/><path d="M26 40c10 6 38 6 48 0" stroke="rgba(0,0,0,.12)" stroke-width="4" fill="none"/>`,
-  }[p.shape]||`<circle cx="50" cy="56" r="30" fill="${c}"/>`;
-  return `<svg viewBox="0 0 100 100" width="${w}" height="${w}" style="max-width:100%;height:auto" role="img" aria-label="${esc(p.name)} (visuel temporaire)">${body}</svg>`;
+  const c=/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:'#9AA59C', n='s'+(SHN++), L=hexMix(c,'#ffffff',.45), D=hexMix(c,'#000000',.32);
+  const defs=`<defs><radialGradient id="${n}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${L}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${D}"/></radialGradient>
+    <radialGradient id="${n}l" cx=".3" cy=".3" r=".9"><stop offset="0" stop-color="#7CC36B"/><stop offset="1" stop-color="#2E7A34"/></radialGradient>
+    <linearGradient id="${n}y" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${L}"/><stop offset=".6" stop-color="${c}"/><stop offset="1" stop-color="${D}"/></linearGradient></defs>`;
+  const F=`url(#${n})`, LF=`url(#${n}l)`, Y=`url(#${n}y)`;
+  const sh=(rx=26,cy=90)=>`<ellipse cx="50" cy="${cy}" rx="${rx}" ry="3.6" fill="rgba(90,60,25,.18)"/>`;
+  const hi=(x,y,rx=7,ry=4.5,r=-30)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".45" transform="rotate(${r} ${x} ${y})"/>`;
+  const leaf=(x=52,y=24,r=0,s=1)=>`<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0 0C4-10 14-14 22-12C19-3 10 3 0 0Z" fill="${LF}"/><path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M1 -1Q10 -7 19 -11" stroke="#256B2B" stroke-width="1" fill="none" opacity=".6"/>`;
+  const stem=(x=50,y=27,h=9)=>`<path d="M${x} ${y}q1-${h/2} 4-${h}" stroke="#6B4423" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
+  const dots=(pts,col,r=1.1)=>pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${col}"/>`).join('');
+  const round=(r=30,cy=58)=>`${sh(r*.85)}<circle cx="50" cy="${cy}" r="${r}" fill="${F}"/>`;
+  const art={
+    pomme:`${sh()}<path d="M50 32C40 24 18 26 18 52C18 74 34 90 44 88C47 87 49 86 50 86C51 86 53 87 56 88C66 90 82 74 82 52C82 26 60 24 50 32Z" fill="${F}"/>${stem(50,33,10)}${leaf(54,26,-10)}${hi(34,46)}`,
+    poire:`${sh(22)}<path d="M50 26C58 26 60 38 62 46C64 54 76 60 74 74C72 86 60 90 50 90C40 90 28 86 26 74C24 60 36 54 38 46C40 38 42 26 50 26Z" fill="${F}"/>${stem(50,27,9)}${leaf(53,22,-15,.8)}${hi(40,50,5,8,-15)}`,
+    banane:`${sh(30)}<path d="M16 46C24 74 56 86 84 66C86 64 84 60 81 61C58 72 34 66 22 42C20 38 14 40 16 46Z" fill="${Y}"/><path d="M22 36C34 62 62 70 86 54C88 52 86 48 83 49C62 58 38 52 28 32C26 28 20 31 22 36Z" fill="${F}"/><path d="M28 32l-4-7" stroke="#5B3B1A" stroke-width="4" stroke-linecap="round"/><circle cx="84" cy="51" r="2" fill="#4A3015"/><circle cx="82" cy="63" r="2" fill="#4A3015"/>`,
+    orange:`${round(30)}${dots([[40,50],[56,46],[62,62],[46,68],[34,60],[52,58],[66,52],[58,74]],'rgba(120,50,0,.25)',.9)}${leaf(52,29,-20)}${hi(38,46)}`,
+    clementine:`${sh(22)}<ellipse cx="50" cy="62" rx="27" ry="24" fill="${F}"/>${dots([[40,56],[56,54],[62,66],[46,70],[34,64]],'rgba(120,50,0,.25)',.9)}${leaf(50,38,-30,.9)}${leaf(50,38,200,.7)}${hi(38,54)}`,
+    mandarine:`${sh(22)}<ellipse cx="50" cy="62" rx="28" ry="23" fill="${F}"/>${dots([[40,56],[56,54],[62,66],[46,70]],'rgba(120,50,0,.25)',.9)}${leaf(50,39,-25,.9)}${hi(38,54)}`,
+    citron:`${sh(26)}<path d="M14 58C14 44 30 34 50 34C70 34 86 44 86 58C86 72 70 82 50 82C30 82 14 72 14 58Z" fill="${F}"/><path d="M14 58l-5 0M86 58l5 0" stroke="${D}" stroke-width="5" stroke-linecap="round"/>${leaf(54,35,-25,.8)}${hi(36,48,9,5)}`,
+    fraise:`${sh(20)}<path d="M50 90C30 76 20 56 26 42C32 32 68 32 74 42C80 56 70 76 50 90Z" fill="${F}"/>${dots([[38,48],[50,46],[62,48],[34,60],[46,58],[58,58],[68,60],[40,70],[52,70],[62,70],[48,80]],'#F6E27A',1.3)}<path d="M50 36L36 30L42 40L30 42L44 44L50 50L56 44L70 42L58 40L64 30Z" fill="${LF}"/><path d="M50 36v-8" stroke="#2E7A34" stroke-width="3" stroke-linecap="round"/>`,
+    framboise:`${sh(18)}${[[50,40],[40,46],[60,46],[34,56],[46,54],[58,54],[66,58],[40,66],[52,64],[62,66],[46,76],[56,76],[51,85]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7.5" fill="${F}"/><circle cx="${x-2}" cy="${y-2}" r="2" fill="#fff" opacity=".35"/>`).join('')}<path d="M50 34L40 28L44 36L36 38L46 40L50 44L54 40L64 38L56 36L60 28Z" fill="${LF}"/>`,
+    raisin:`${sh(20)}<path d="M50 26q2-8 8-12" stroke="#6B4423" stroke-width="3" fill="none" stroke-linecap="round"/>${leaf(54,22,-10,1.1)}${[[50,34],[38,40],[62,40],[30,52],[44,50],[58,50],[70,52],[36,62],[50,62],[64,62],[42,74],[58,74],[50,85]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8.5" fill="${F}"/><circle cx="${x-3}" cy="${y-3}" r="2.2" fill="#fff" opacity=".4"/>`).join('')}`,
+    kiwi:`${sh(28)}<circle cx="50" cy="58" r="31" fill="#7A5A33"/><circle cx="50" cy="58" r="27" fill="#8CC63F"/><circle cx="50" cy="58" r="20" fill="#A8D85A"/>${Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2;return `<ellipse cx="${(50+Math.cos(a)*13).toFixed(1)}" cy="${(58+Math.sin(a)*13).toFixed(1)}" rx="1.4" ry="2.4" fill="#1E1A10" transform="rotate(${(a*180/Math.PI+90).toFixed(0)} ${(50+Math.cos(a)*13).toFixed(1)} ${(58+Math.sin(a)*13).toFixed(1)})"/>`}).join('')}<ellipse cx="50" cy="58" rx="7" ry="5" fill="#F3F5D8"/>`,
+    mangue:`${sh(26)}<defs><linearGradient id="${n}m" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7FB13A"/><stop offset=".45" stop-color="#F2B33B"/><stop offset="1" stop-color="#E8553A"/></linearGradient></defs><path d="M30 44C40 28 70 26 80 44C88 60 78 84 56 88C34 92 18 76 22 62C24 54 26 50 30 44Z" fill="url(#${n}m)"/>${stem(62,32,6)}${leaf(64,28,-5,.8)}${hi(66,48,6,4,30)}`,
+    ananas:`${sh(22)}<path d="M50 30L42 6L48 18L50 2L52 18L58 6L56 22L68 12L58 30L42 30L32 12L44 22Z" fill="${LF}"/><ellipse cx="50" cy="62" rx="22" ry="27" fill="${F}"/>${[-2,-1,0,1,2].flatMap(i=>[`<path d="M${30+i*0} ${40+i*0}" />`]).join('')}<g stroke="${D}" stroke-width="1.6" opacity=".55" fill="none"><path d="M32 46L64 86M30 62L50 88M40 36L70 74M54 36L72 60M68 46L36 86M70 62L50 88M60 36L30 74M46 36L28 60"/></g>${hi(40,50,4,8,-20)}`,
+    avocat:`${sh(22)}<path d="M50 18C66 18 78 46 78 64C78 80 66 90 50 90C34 90 22 80 22 64C22 46 34 18 50 18Z" fill="#2F4F1F"/><path d="M50 23C63 23 73 47 73 64C73 77 63 85 50 85C37 85 27 77 27 64C27 47 37 23 50 23Z" fill="#D7E58C"/><path d="M50 30C60 30 68 48 68 62C68 74 60 80 50 80C40 80 32 74 32 62C32 48 40 30 50 30Z" fill="#BFD86A" opacity=".6"/><circle cx="50" cy="64" r="13" fill="#8B5A2B"/><circle cx="46" cy="60" r="4" fill="#fff" opacity=".3"/>`,
+    peche:`${round(30)}<path d="M50 30C42 44 42 70 50 86" stroke="${D}" stroke-width="2" fill="none" opacity=".5"/>${leaf(52,29,-20)}${hi(38,46)}`,
+    nectarine:`${round(29)}<path d="M50 31C43 44 43 70 50 85" stroke="${D}" stroke-width="2" fill="none" opacity=".5"/>${stem(50,31,6)}${hi(38,46)}`,
+    prune:`${sh(20)}<ellipse cx="50" cy="60" rx="24" ry="28" fill="${F}"/><path d="M50 34C46 46 46 70 50 86" stroke="${D}" stroke-width="1.6" fill="none" opacity=".5"/>${stem(50,33,7)}${hi(40,48,5,8,-15)}`,
+    cerise:`${sh(28)}<path d="M36 64C38 40 46 22 62 14M64 66C64 44 64 28 62 14" stroke="#4E7A2A" stroke-width="2.6" fill="none" stroke-linecap="round"/>${leaf(62,14,10,.9)}<circle cx="34" cy="70" r="15" fill="${F}"/><circle cx="66" cy="72" r="15" fill="${F}"/>${hi(29,65,4,3)}${hi(61,67,4,3)}`,
+    melon:`${round(34,56)}<g stroke="${hexMix(c,'#ffffff',.6)}" stroke-width="1.3" opacity=".7" fill="none"><path d="M24 46Q50 56 76 46M18 58Q50 68 82 58M24 72Q50 80 76 72M36 26Q30 56 38 88M64 26Q70 56 62 88M50 22V90"/></g>${stem(50,23,6)}`,
+    pasteque:`${sh(34,88)}<path d="M12 40H88C88 64 72 84 50 84C28 84 12 64 12 40Z" fill="#2F7A35"/><path d="M16 40H84C84 60 70 78 50 78C30 78 16 60 16 40Z" fill="#E9F2C8"/><path d="M19 40H81C81 58 68 74 50 74C32 74 19 58 19 40Z" fill="#E8434A"/>${dots([[34,50],[46,54],[58,50],[66,56],[40,62],[54,64],[50,48]],'#2A1A14',1.8)}`,
+    grenade:`${round(29,60)}<path d="M42 32L44 22L48 30L50 20L52 30L56 22L58 32Z" fill="${D}"/>${hi(38,48)}`,
+    figue:`${sh(22)}<path d="M50 22C56 22 56 34 62 42C72 54 76 66 70 78C64 88 36 88 30 78C24 66 28 54 38 42C44 34 44 22 50 22Z" fill="${F}"/>${stem(50,23,6)}<g stroke="${L}" stroke-width="1.2" opacity=".35" fill="none"><path d="M40 50Q38 68 42 84M50 40V86M60 50Q62 68 58 84"/></g>`,
+    tomate:`${round(31)}<path d="M50 34L38 28L44 36L32 38L45 41L50 47L55 41L68 38L56 36L62 28Z" fill="${LF}"/><path d="M50 34v-7" stroke="#2E7A34" stroke-width="3" stroke-linecap="round"/>${hi(36,48)}`,
+    pdt:`${sh(28)}<path d="M20 56C18 40 36 30 54 32C74 34 84 46 82 60C80 76 64 84 46 82C30 80 22 70 20 56Z" fill="${F}"/>${dots([[36,48],[62,44],[70,64],[44,70],[54,58]],'rgba(90,60,25,.45)',1.6)}${hi(36,44,8,4)}`,
+    carotte:`${sh(18,92)}<path d="M38 30C46 26 58 28 62 34L52 92C50 94 48 94 47 92Z" fill="${Y}"/><g stroke="${D}" stroke-width="1.4" opacity=".45"><path d="M42 44h8M52 54h7M44 64h6M50 76h5"/></g><path d="M50 30C44 18 34 12 28 14M50 30C50 16 52 8 56 4M50 30C56 18 66 14 72 16" stroke="#3E8E41" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    courgette:`${sh(32)}<path d="M14 64C10 58 16 52 24 50L78 38C86 36 92 42 88 50C84 58 76 60 70 62L24 72C18 73 16 68 14 64Z" fill="${Y}"/><g stroke="${hexMix(c,'#ffffff',.5)}" stroke-width="1.4" opacity=".5"><path d="M24 58L80 46M26 65L78 54"/></g><path d="M86 42l6-4" stroke="#7A8F3A" stroke-width="6" stroke-linecap="round"/>`,
+    aubergine:`${sh(24)}<path d="M54 30C70 32 80 52 76 70C72 86 54 92 40 86C24 78 26 60 34 48C40 38 44 30 54 30Z" fill="${F}"/><path d="M44 32C50 26 62 28 66 34L58 38L54 32L50 38Z" fill="${LF}"/><path d="M56 30q4-8 2-14" stroke="#5E7A2A" stroke-width="5" stroke-linecap="round" fill="none"/>${hi(60,48,4,9,20)}`,
+    poivron:`${sh(26)}<path d="M50 36C42 30 26 32 24 46C22 60 26 76 36 84C42 88 46 84 50 82C54 84 58 88 64 84C74 76 78 60 76 46C74 32 58 30 50 36Z" fill="${F}"/><path d="M50 40C48 56 48 72 50 82" stroke="${D}" stroke-width="2" opacity=".35" fill="none"/><path d="M50 38q-2-10 6-16" stroke="#3E8E41" stroke-width="5" stroke-linecap="round" fill="none"/>${hi(36,48,5,9,-10)}`,
+    concombre:`${sh(32)}<path d="M14 66C10 58 16 50 26 48L76 38C86 36 92 44 88 52C84 60 76 62 70 64L26 74C20 75 16 70 14 66Z" fill="${Y}"/>${dots([[30,58],[42,54],[54,52],[66,48],[76,46],[36,66],[50,62],[62,60]],hexMix(c,'#ffffff',.55),1.2)}`,
+    oignon:`${sh(26)}<path d="M50 22C54 32 78 40 78 62C78 80 64 88 50 88C36 88 22 80 22 62C22 40 46 32 50 22Z" fill="${F}"/><g stroke="${D}" stroke-width="1.4" opacity=".45" fill="none"><path d="M50 26C40 44 38 70 46 88M50 26C60 44 62 70 54 88M50 26C30 46 30 74 38 86M50 26C70 46 70 74 62 86"/></g><path d="M50 22l-2-8M50 22l3-7" stroke="#8B6B3B" stroke-width="2" stroke-linecap="round"/>`,
+    ail:`${sh(26)}<path d="M50 20C54 32 78 42 78 62C78 80 64 88 50 88C36 88 22 80 22 62C22 42 46 32 50 20Z" fill="${F}"/><g stroke="#CDBFA4" stroke-width="1.6" fill="none"><path d="M50 30C38 46 36 72 44 88M50 30C62 46 64 72 56 88M50 30C30 48 28 74 34 84M50 30C70 48 72 74 66 84"/></g><path d="M44 88q6 4 12 0" stroke="#B9A57E" stroke-width="2" fill="none"/>`,
+    salade:`${sh(34)}${[[50,62,32,'#4E9A3A'],[36,56,20,'#6DB44A'],[64,56,20,'#6DB44A'],[50,50,20,'#8CCB5E'],[42,62,14,'#A6D873'],[58,62,14,'#A6D873'],[50,58,10,'#C6E79A']].map(([x,y,r,col])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${col}"/>`).join('')}<g stroke="#E8F5D0" stroke-width="1.4" opacity=".7" fill="none"><path d="M50 48V76M40 58L50 70M60 58L50 70"/></g>`,
+    brocoli:`${sh(24)}<path d="M44 58L40 88H60L56 58Z" fill="#8DBB5E"/>${[[50,34,14],[34,44,13],[66,44,13],[42,56,12],[58,56,12],[50,46,12]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${F}"/>`).join('')}${dots([[44,32],[56,36],[32,42],[64,42],[48,50],[40,56],[60,54]],'rgba(255,255,255,.3)',2)}`,
+    chou:`${round(34)}<g stroke="${hexMix(c,'#ffffff',.55)}" stroke-width="2" fill="none" opacity=".8"><path d="M50 90V40M50 64L30 44M50 64L70 44M50 76L28 62M50 76L72 62"/></g><path d="M20 50C26 30 74 30 80 50" stroke="${D}" stroke-width="2.4" fill="none" opacity=".4"/>`,
+    haricot:`${sh(30)}${[[0,'#4E9A3A'],[8,'#5FAE45'],[16,'#3F8A32']].map(([d,col])=>`<path d="M${16+d} ${34+d}C36 ${60+d} 60 ${70+d} 84 ${60+d}" stroke="${col}" stroke-width="7" stroke-linecap="round" fill="none"/>`).join('')}`,
+    champignon:`${sh(26)}<path d="M40 56L38 84C38 88 62 88 62 84L60 56Z" fill="#F3EAD8"/><path d="M14 58C14 36 32 24 50 24C68 24 86 36 86 58C86 62 14 62 14 58Z" fill="${F}"/>${dots([[34,42],[54,36],[66,46],[44,50]],'rgba(255,255,255,.35)',3)}`,
+    patatedouce:`${sh(30)}<path d="M12 62C10 52 22 42 40 40C60 38 82 42 88 52C92 60 82 70 62 74C40 78 16 74 12 62Z" fill="${F}"/><g stroke="${D}" stroke-width="1.3" opacity=".4" fill="none"><path d="M30 50q4 10 0 20M54 44q4 12 0 26M74 50q3 8 0 16"/></g>${hi(34,50,9,3.5,-8)}`,
+  };
+  const generic={round:round(30)+leaf(52,29,-20)+hi(38,46),small:round(24,62)+hi(40,52),pear:art.poire,long:art.courgette,oval:`${sh(22)}<ellipse cx="50" cy="58" rx="24" ry="30" fill="${F}"/>${hi(40,46,5,8,-15)}`,
+    berry:art.fraise,grape:art.raisin,tall:art.ananas,big:round(34,56)+hi(36,42,9,6),nut:`${sh(20)}<path d="M50 18c16 10 22 34 14 52-6 12-22 12-28 0-8-18-2-42 14-52z" fill="${F}"/>`,olive:`${sh(24)}<ellipse cx="38" cy="58" rx="13" ry="18" fill="${F}" transform="rotate(-20 38 58)"/><ellipse cx="62" cy="54" rx="13" ry="18" fill="${F}" transform="rotate(15 62 54)"/>`};
+  const body=art[p.id]||generic[p.shape]||generic.round;
+  return `<svg viewBox="0 0 100 100" width="${w}" height="${w}" style="max-width:100%;height:auto" role="img" aria-label="${esc(p.name)} (illustration)">${defs}${body}</svg>`;
 }
 function crate(b,w=170){
   const cols=b.cat==='fruits'?['#E9822D','#C9372C','#F2C53D','#9CC23A','#F59A2E']:['#E9822D','#C9372C','#3E7D32','#EE7A1F','#7DBA4A','#C9A26B'];
@@ -1591,23 +1741,23 @@ const aicon=(n,s=24)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-
 const AP=()=>S.app||(S.app={tab:'home',cat:'fruits',sub:'',q:'',sheet:null,pick:500});
 const AV={};
 AV.home=()=>{ const a=me(), d=deliveryDates()[0], fav=a&&S.fav[a.id];
-  return `<div class="ap-top"><div><div class="ap-logo">FRU<span>WA</span></div><div class="small muted">${a?'Bonjour '+esc(a.name.split(' ')[0]):'La fraîcheur chez vous.'}</div></div></div>
+  return `<div class="ap-awning" aria-hidden="true"></div><div class="ap-top"><div><div class="ap-logo">FRU<span>WA</span></div><div class="ap-hand">${a?'Bonjour '+esc(a.name.split(' ')[0])+' !':'La fraîcheur chez vous.'}</div></div></div>
   <div class="ap-banner ${S.settings.open?'':'closed'}">${S.settings.open?`Commandez avant <b>${CUTOFF_H}h</b><br>Livré ${fmtDate(d)}`:'Commandes fermées pour le moment.'}</div>
   <button class="ap-search" data-act="a-tab" data-id="shop">${aicon('search',18)} Rechercher un fruit ou un légume</button>
-  <div class="ap-tiles">${activeCats().map(c=>{const p=visibleProducts().find(x=>x.cat===c.id);return `<button class="ap-tile" data-act="a-cat" data-id="${c.id}">${p?shape(p,34):''}${esc(c.name)}</button>`}).join('')}<button class="ap-tile" data-act="a-tab" data-id="fruwies"><svg viewBox="0 0 100 100" width="34" height="34" aria-hidden="true"><circle cx="50" cy="54" r="30" fill="var(--orange)"/><path d="M50 24c4-9 12-12 19-11-2 8-9 13-19 11z" fill="#3E8E41"/></svg>Fruwies</button></div>
+  <div class="ap-tiles">${activeCats().map(c=>{const p=visibleProducts().find(x=>x.cat===c.id);return `<button class="ap-tile" data-act="a-cat" data-id="${c.id}">${p?shape(p,48):''}${esc(c.name)}</button>`}).join('')}<button class="ap-tile" data-act="a-tab" data-id="fruwies"><svg viewBox="0 0 100 100" width="34" height="34" aria-hidden="true"><circle cx="50" cy="54" r="30" fill="var(--orange)"/><path d="M50 24c4-9 12-12 19-11-2 8-9 13-19 11z" fill="#3E8E41"/></svg>Fruwies</button></div>
   ${a?`<button class="ap-fw" data-act="a-tab" data-id="fruwies"><span><span class="small muted">Mes Fruwies</span><br><b class="num">${nfw(balance(a.id))}</b></span><span style="font-weight:700">= ${eur(valueOf(Math.max(0,balance(a.id))))} ›</span></button>`:`<button class="ap-btn green" data-act="a-tab" data-id="account">Se connecter ou créer un compte</button>`}
   ${fav?`<div class="ap-card"><b>Mon panier favori</b><span class="small muted">${linesFrom(fav).ps.map(l=>esc(l.p.name)).join(', ')}</span><button class="ap-btn ghost" data-act="favOrder">Le recommander</button></div>`:''}
-  ${(()=>{const hl=visibleProducts().filter(p=>p.featured&&!p.out);return hl.length?`<div class="ap-sec"><h3>En ce moment</h3></div><div class="ap-hs">${hl.map(p=>`<button class="ap-mini" data-act="a-open" data-id="${p.id}"><div class="ph">${shape(p,56)}</div><b>${esc(p.name)}</b><span class="num">${eur(p.pk)}/${unitTxt(p)}</span></button>`).join('')}</div>`:''})()}
+  ${(()=>{const hl=visibleProducts().filter(p=>p.featured&&!p.out);return hl.length?`<div class="ap-sec"><h3>En ce moment</h3></div><div class="ap-hs">${hl.map(p=>`<button class="ap-mini" data-act="a-open" data-id="${p.id}"><div class="ph" style="--pc:${p.color}">${shape(p,72)}</div><b>${esc(p.name)}</b><span class="num">${eur(p.pk)}/${unitTxt(p)}</span></button>`).join('')}</div>`:''})()}
   <div class="ap-sec"><h3>Nos produits</h3><button data-act="a-tab" data-id="shop">Tout voir</button></div>
-  <div class="ap-hs">${visibleProducts().slice(0,10).map(p=>`<button class="ap-mini" data-act="a-open" data-id="${p.id}"><div class="ph">${shape(p,56)}</div><b>${esc(p.name)}</b><span class="num">${eur(p.pk)}/${unitTxt(p)}</span></button>`).join('')}</div>`};
+  <div class="ap-hs">${visibleProducts().slice(0,10).map(p=>`<button class="ap-mini" data-act="a-open" data-id="${p.id}"><div class="ph" style="--pc:${p.color}">${shape(p,72)}</div><b>${esc(p.name)}</b><span class="num">${eur(p.pk)}/${unitTxt(p)}</span></button>`).join('')}</div>`};
 AV.shop=()=>{ const A=AP(); if(!catActive(A.cat)) A.cat=activeCats()[0]?.id||''; const q=norm(A.q), subs=[...new Set(visibleProducts().filter(p=>p.cat===A.cat&&p.sub).map(p=>p.sub))];
   const list=visibleProducts().filter(p=>q?norm(p.name+' '+p.sub+' '+(p.origin||'')).includes(q):(p.cat===A.cat&&(!A.sub||p.sub===A.sub)));
   return `<h2 style="font-size:1.6rem">Boutique</h2>
   <label class="ap-search">${aicon('search',18)}<input id="ap-q" type="search" placeholder="Rechercher" value="${esc(A.q)}" aria-label="Rechercher"></label>
   ${q?'':`<div class="ap-chips">${activeCats().map(c=>`<button data-act="a-cat" data-id="${c.id}" aria-pressed="${A.cat===c.id}" style="font-size:.9rem;padding:7px 14px">${esc(c.name)}</button>`).join('')}</div>
   <div class="ap-chips"><button data-act="a-sub" data-id="" aria-pressed="${!A.sub}">Tout</button>${subs.map(s=>`<button data-act="a-sub" data-id="${esc(s)}" aria-pressed="${A.sub===s}">${esc(s)}</button>`).join('')}</div>`}
-  <div id="ap-list">${list.map(p=>`<div class="ap-row" data-act="a-open" data-id="${p.id}"><div class="ph">${shape(p,44)}</div><div class="meta"><small>${esc(p.sub)} · ${p.origin?esc(p.origin):'origine à renseigner'}</small><b>${esc(p.name)}</b><span class="num">${p.out?'<span class="minus">Épuisé</span>':`${eur(p.pk)}/${unitTxt(p)}`}</span></div>
-    ${p.out?'':S.cart.p[p.id]?`<button class="ap-plus in" data-act="a-open" data-id="${p.id}">${qtyLabel(p,S.cart.p[p.id])}</button>`:`<button class="ap-plus" data-act="a-open" data-id="${p.id}" aria-label="Ajouter ${esc(p.name)}">+</button>`}</div>`).join('')||'<p class="muted">Aucun produit trouvé.</p>'}</div>`};
+  <div id="ap-list" class="ap-grid">${list.map(p=>`<div class="ap-card2 ${p.out?'out':''}" data-act="a-open" data-id="${p.id}"><div class="ph" style="--pc:${p.color}">${shape(p,86)}</div><small>${esc(p.sub)}${p.origin?' · '+esc(p.origin):''}</small><b>${esc(p.name)}</b>
+    <div class="pr"><span class="price num">${p.out?'Épuisé':`${eur(p.pk)}<i>/${unitTxt(p)}</i>`}</span>${p.out?'':S.cart.p[p.id]?`<button class="ap-plus in" data-act="a-open" data-id="${p.id}">${qtyLabel(p,S.cart.p[p.id])}</button>`:`<button class="ap-plus" data-act="a-open" data-id="${p.id}" aria-label="Ajouter ${esc(p.name)}">+</button>`}</div></div>`).join('')||'<p class="muted">Aucun produit trouvé.</p>'}</div>`};
 AV.cart=()=>{ const t=totals(); if(!t.count) return `<div style="text-align:center;display:grid;gap:12px;padding-top:40px"><h2>Panier vide</h2><p class="muted">Ajoutez des fruits et légumes au poids.</p><button class="ap-btn go" data-act="a-tab" data-id="shop">Voir la boutique</button></div>`;
   const pz=pricing(S.session,t,{promoCode:S.promoApplied});
   return `<h2 style="font-size:1.6rem">Mon panier</h2>
@@ -1675,11 +1825,13 @@ AV.gate=()=>`<div style="text-align:center;display:grid;gap:6px;padding-top:18px
   ${authForms('ap-')}
   <p class="small muted" style="text-align:center">Votre compte vous permet de suivre vos livraisons et de gagner des Fruwies. Il fonctionne aussi sur le site.</p>
   ${proLink}`;
-AV.account=()=>{ const a=me(); if(!a) return `<h2 style="font-size:1.6rem">Mon compte</h2>${authForms('ap-')}${proLink}`;
+const themeBox=()=>{ const m=S.theme||'auto'; return `<div style="display:grid;gap:6px"><b class="small">Apparence</b><div class="ap-seg three" role="group" aria-label="Apparence">${[['auto','Auto'],['day','Jour'],['night','Nuit']].map(([k,l])=>`<button data-act="a-theme" data-id="${k}" aria-pressed="${m===k}">${l}</button>`).join('')}</div><span class="small muted">Auto suit le réglage clair / sombre du téléphone.</span></div>` };
+AV.account=()=>{ const a=me(); if(!a) return `<h2 style="font-size:1.6rem">Mon compte</h2>${authForms('ap-')}${themeBox()}${proLink}`;
   const notifs=S.notifs.filter(n=>n.acc===a.id).slice(-3).reverse();
   return `<div style="display:flex;gap:14px;align-items:center"><div style="width:56px;height:56px;border-radius:50%;background:var(--green);color:var(--green-ink);display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:1.2rem">${esc(a.name.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase())}</div><div><h2 style="font-size:1.3rem">${esc(a.name)}</h2><span class="muted small">${esc(a.email)}</span></div></div>
   <div class="ap-list"><button data-act="a-tab" data-id="orders">Mes commandes <span>›</span></button><button data-act="a-tab" data-id="fruwies">FRUWIES et parrainage <span>›</span></button><div style="cursor:default">Adresses <span class="small muted">${a.addresses.length}</span></div><div style="cursor:default">Téléphone <span class="small muted">${esc(a.phone)}</span></div></div>
   ${notifs.length?`<div class="ap-sec"><h3>Notifications</h3></div>${notifs.map(n=>`<div class="notif small"><span>${esc(n.text)}</span></div>`).join('')}`:''}
+  ${themeBox()}
   <button class="ap-btn ghost" data-act="logout">Se déconnecter</button>
   <div class="ap-list"><a href="#mentions" style="text-decoration:none;color:inherit">Mentions légales <span>›</span></a><a href="#cgv" style="text-decoration:none;color:inherit">Conditions de vente <span>›</span></a><a href="#confidentialite" style="text-decoration:none;color:inherit">Confidentialité <span>›</span></a></div>
   <button class="link small danger" data-act="delAccount" style="align-self:center">${S.confirmDel==='account'?'Confirmer : supprimer définitivement mon compte':'Supprimer mon compte'}</button>
@@ -1705,7 +1857,7 @@ AV.pro=()=>{ const m=staffMe();
     <p class="small muted">Maquette : seules les commandes passées dans ce navigateur apparaissent.</p>`};
 function appSheet(){ const A=AP(), p=prod(A.sheet); if(!p) return ''; const g=A.pick;
   return `<div class="ap-shade" data-act="a-close"></div><div class="ap-sheet ${A.anim?'anim':''}" role="dialog" aria-label="${esc(p.name)}">
-    <div class="grab"></div><div class="heroimg">${shape(p,110)}<em>Visuel temporaire</em></div>
+    <div class="grab"></div><div class="heroimg" style="--pc:${p.color}">${shape(p,110)}<em>Illustration</em></div>
     <div><span class="small" style="color:var(--green);font-weight:700;text-transform:uppercase;letter-spacing:.05em">${esc(catName(p.cat))} · ${esc(p.sub)}</span><h2 style="font-size:1.6rem">${esc(p.name)}</h2></div>
     <div class="ap-facts"><div>${isPiece(p)?'Prix à la pièce':'Prix au kilo'}<b class="num">${eur(p.pk)}</b></div><div>Origine<b>${p.origin?esc(p.origin):'<i>à renseigner</i>'}</b></div></div>
     ${p.out?`<p class="msg ko">Épuisé pour le moment. Revenez bientôt !</p>`:`${qtyBox(p,g,{cls:'ap-bigstep',dec:'a-dec',inc:'a-inc',act:'aqty',idp:'s'})}
@@ -1747,11 +1899,15 @@ function render(keepScroll){
   else { $('#appStage').hidden=true; $('#appStage').innerHTML='';
     document.querySelectorAll('[data-view]').forEach(s=>{ const on=s.dataset.view===v; s.hidden=!on; s.innerHTML=on?V[v](arg):'' });
   }
-  chrome(v);
+  chrome(v); applyTheme();
   if(v==='commande') checkCp();
   if(keepScroll) scrollTo(0,y);
   if(S.focusId){ const el=document.getElementById(S.focusId); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length,el.value.length) }catch(_){} } S.focusId=null }
 }
+function applyTheme(){ const m=S.theme||'auto', dark=matchMedia('(prefers-color-scheme: dark)').matches, night=document.body.classList.contains('appmode')&&(m==='night'||(m==='auto'&&dark));
+  document.body.classList.toggle('night',night);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(x=>x.setAttribute('content',night?'#0F1A14':'#FFFFFF')) }
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applyTheme()) }catch(e){}
 function softRender(){ const ae=document.activeElement; if(ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) && ae.type!=='checkbox' && ae.type!=='radio'){ SH.pending=true; chromeOnly(); return } render(true) }
 document.addEventListener('focusout',()=>setTimeout(()=>{ if(SH.pending){ const ae=document.activeElement; if(!(ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName))){ SH.pending=false; render(true) } } },0));
 function chromeOnly(){ chrome(route.cur) }
@@ -1845,6 +2001,7 @@ document.addEventListener('click',async e=>{
     /* application */
     case 'a-tab': A.tab=id; A.sheet=null; if(id==='checkout'&&!S.session){ /* formulaire de connexion affiché */ } render(false); save(); return;
     case 'a-cat': A.cat=id; A.sub=''; A.tab='shop'; break;
+    case 'a-theme': S.theme=id; applyTheme(); break;
     case 'a-sub': A.sub=id; break;
     case 'a-open': A.sheet=id; A.pick=S.cart.p[id]||defQty(prod(id)); A.anim=true; break;
     case 'a-close': A.sheet=null; break;
