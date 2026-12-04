@@ -943,9 +943,12 @@ async function signup({name,email,phone,pw,code}){
   if(phone.replace(/\D/g,'').length<10) return {ok:false,err:'Indiquez un numéro de téléphone valide.'};
   if((pw||'').length<8) return {ok:false,err:'Le mot de passe doit faire au moins 8 caractères.'};
   if(typeof CL!=='undefined'&&CL.on){
+    let parrain=null; const rc=(code||'').trim().toUpperCase();
+    if(rc){ try{ const {data:pid,error:pe}=await CL.sb.rpc('referrer_of',{c:rc}); if(pe) throw pe; parrain=pid }catch(e){ return {ok:false,err:cloudErr(e)} }
+      if(!parrain) return {ok:false,err:'Ce code de parrainage n\'existe pas.'} }
     const {data,error}=await CL.sb.auth.signUp({email,password:pw,options:{data:{name,phone}}}); if(error) return {ok:false,err:cloudErr(error)};
     if(!data.session) return {ok:false,err:'Compte créé ! Ouvrez l\'e-mail de confirmation reçu, puis connectez-vous.'};
-    try{ await CL.sb.from('profiles').upsert({id:data.user.id,name,phone,data:code?{ref:code.trim().toUpperCase()}:{}}) }catch(e){}
+    try{ await CL.sb.from('profiles').upsert({id:data.user.id,name,phone,data:parrain?{ref:rc,referredBy:parrain}:{}}) }catch(e){}
     await cloudAttach(data.user); notify(data.user.id,'Bienvenue chez FRUWA ! Votre compte FRUWIES est ouvert.'); return {ok:true};
   }
   if(S.accounts.some(a=>a.email===email)) return {ok:false,err:'Un compte existe déjà avec cet e-mail. Connectez-vous.'};
@@ -2042,7 +2045,7 @@ document.addEventListener('click',async e=>{
     case 'copyCode': copy(me().code,'Code copié'); return;
     case 'copyMsg': copy(`Je commande mes fruits et légumes chez FRUWA. Avec mon code ${me().code}, tu as 5 € de réduction sur ta première commande !`,'Message copié'); return;
     case 'seen': S.notifs.forEach(n=>{ if(n.acc===S.session) n.seen=true }); break;
-    case 'applyCode': { S.refInput=$('#co-code').value; const r=applyReferralCode(S.session,S.refInput); if(!r.ok){ $('#co-codeMsg').innerHTML=`<p class="msg ko">${esc(r.err)}</p>`; return } toast('Code appliqué : 5 € de réduction'); break }
+    case 'applyCode': { S.refInput=$('#co-code').value; const r=(typeof CL!=='undefined'&&CL.on)?await cloudApplyReferral(S.session,S.refInput):applyReferralCode(S.session,S.refInput); if(!r.ok){ $('#co-codeMsg').innerHTML=`<p class="msg ko">${esc(r.err)}</p>`; return } toast('Code appliqué : 5 € de réduction'); break }
     case 'promoApply': { const v=($('#'+id)?.value||'').trim().toUpperCase(); if(!v){ toast('Entrez un code promo.'); return } S.promoInput=v; S.promoApplied=v;
       const pz=pricing(S.session,totals(),{promoCode:v}); if(pz.promo) toast(`Code ${v} appliqué`); break }
     case 'promoRemove': S.promoApplied=''; S.promoInput=''; break;
@@ -2253,6 +2256,19 @@ function applyShop(d){
   if(Array.isArray(d.cats)&&d.cats.length) S.cats=d.cats.map(x=>({...x}));
   if(Array.isArray(d.promos)) S.promos=d.promos.map(x=>({...x}));
   if(d.settings){ S.settings={...DEFAULT_SETTINGS,...d.settings}; applySettings() } }
+async function cloudApplyReferral(accId,code){
+  const a=acct(accId), c=(code||'').trim().toUpperCase();
+  if(!c) return {ok:false,err:'Entrez un code de parrainage.'};
+  if(a.referredBy) return {ok:false,err:'Un code de parrainage est déjà associé à votre compte.'};
+  if(activeOrders(accId).length) return {ok:false,err:'Le code de parrainage s\'utilise uniquement à la première commande.'};
+  if(c===a.code) return {ok:false,err:'Vous ne pouvez pas utiliser votre propre code.'};
+  let pid=null; try{ const r=await CL.sb.rpc('referrer_of',{c}); if(r.error) throw r.error; pid=r.data }catch(e){ return {ok:false,err:cloudErr(e)} }
+  if(!pid) return {ok:false,err:'Ce code de parrainage n\'existe pas. (Pour un code promo, utilisez le champ « Code promo ».)'};
+  if(pid===accId) return {ok:false,err:'Vous ne pouvez pas utiliser votre propre code.'};
+  const pd={...(CL.profData||{}),ref:c,referredBy:pid};
+  const {error}=await CL.sb.from('profiles').update({data:pd}).eq('id',accId); if(error) return {ok:false,err:cloudErr(error)};
+  CL.profData=pd; a.referredBy=pid; save(); return {ok:true};
+}
 async function cloudShopPush(path){
   if(CL.role!=='admin'){ toast('Modification refusée : réservée à l\'administrateur.'); cloudShopPull(true); return false }
   try{
@@ -2303,6 +2319,7 @@ async function cloudAttach(user){
   a.name=prof.name||a.name; a.phone=prof.phone||a.phone; a.email=user.email;
   if(Array.isArray(prof.data?.addresses)) a.addresses=prof.data.addresses;
   CL.profData={...(prof.data||{})};
+  a.referredBy=(isUuid(CL.profData.referredBy)&&CL.profData.referredBy!==user.id)?CL.profData.referredBy:null;
   if(CL.profData.code) a.code=CL.profData.code; else { CL.profData.code=a.code; try{ await CL.sb.from('profiles').update({data:CL.profData}).eq('id',user.id) }catch(e){} }
   CL.sentProf=JSON.stringify({name:a.name,phone:a.phone,addresses:a.addresses});
   CL.user=user; S.session=user.id;
@@ -2342,6 +2359,9 @@ async function cloudPull(){
       if(o.status==='Annulée'&&o.fwUse) addTx({acc:o.acc,type:T.CANCEL,delta:o.fwUse,order:o.id,reason:`Fruwies rendus : commande ${o.id} annulée avant livraison`,key:'cancel:'+o.id});
       settle(o) });
     if(meA) meA.welcomeUsed=mine.some(o=>o.welcome&&o.status!=='Annulée');
+    try{ const {data:rw}=await CL.sb.rpc('my_referral_rewards'); (rw||[]).forEach(x=>{
+      const t=addTx({acc:CL.user.id,type:T.REF,delta:FW.REF_REWARD,order:null,reason:`Première commande de ${x.name||'votre filleul'} livrée et payée`,key:'ref:'+x.filleul});
+      if(t) notify(CL.user.id,`Merci ! Votre filleul ${x.name||''} a reçu sa première commande : vous gagnez ${nfw(FW.REF_REWARD)}.`) }) }catch(e){}
     CL.ok=true; save(); softRender();
   }catch(e){ CL.ok=false }
   finally{ CL.busy=false }
