@@ -11,6 +11,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/fruwa-icone-180.png">
 <link rel="icon" type="image/png" href="icones/fruwa-icone-192.png">
+<script src="supabase.js"></script>
+<script>window.FRUWA_CLOUD={url:'https://mecbtfctxyqmcxxaggug.supabase.co',key:'sb_publishable_rtFjZVPoRTSjIsJ8WEy5og_vKkQaZA8'};</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -650,7 +652,7 @@ const STATUSES=['En attente','À préparer','En livraison','Livrée'];
 /* ================= ÉTAT ================= */
 const KEY='fruwa-demo-v4';
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY))||null }catch(e){ return null } }
-function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)) }catch(e){} }
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)) }catch(e){} if(typeof CL!=='undefined'&&CL&&CL.on) cloudPushDirty() }
 function freshState(){ return { cart:{p:{},b:{}}, pick:{}, q:'', sub:'', orders:[], seq:1001, txseq:1, ledger:[], notifs:[], fav:{}, session:null, adminAcc:'a1', adminTab:'commandes',
   promoInput:'', promoApplied:'', fwUse:0, refInput:'',
   cats: JSON.parse(JSON.stringify(DEFAULT_CATS)), staff: JSON.parse(JSON.stringify(STAFF_DEMO)), staffSession:null, proOrder:null,
@@ -939,6 +941,12 @@ async function signup({name,email,phone,pw,code}){
   if(!/^\S+@\S+\.\S+$/.test(email)) return {ok:false,err:'Indiquez un e-mail valide.'};
   if(phone.replace(/\D/g,'').length<10) return {ok:false,err:'Indiquez un numéro de téléphone valide.'};
   if((pw||'').length<8) return {ok:false,err:'Le mot de passe doit faire au moins 8 caractères.'};
+  if(typeof CL!=='undefined'&&CL.on){
+    const {data,error}=await CL.sb.auth.signUp({email,password:pw,options:{data:{name,phone}}}); if(error) return {ok:false,err:cloudErr(error)};
+    if(!data.session) return {ok:false,err:'Compte créé ! Ouvrez l\'e-mail de confirmation reçu, puis connectez-vous.'};
+    try{ await CL.sb.from('profiles').upsert({id:data.user.id,name,phone,data:code?{ref:code.trim().toUpperCase()}:{}}) }catch(e){}
+    await cloudAttach(data.user); notify(data.user.id,'Bienvenue chez FRUWA ! Votre compte FRUWIES est ouvert.'); return {ok:true};
+  }
   if(S.accounts.some(a=>a.email===email)) return {ok:false,err:'Un compte existe déjà avec cet e-mail. Connectez-vous.'};
   if(code && !S.accounts.some(a=>a.code===code.trim().toUpperCase())) return {ok:false,err:'Ce code de parrainage n\'existe pas.'};
   const a={id:'a'+Date.now().toString(36),name,email,phone,pw:await hashPw(pw),code:genCode(),referredBy:null,welcomeUsed:false,addresses:[],created:iso(new Date())};
@@ -946,11 +954,16 @@ async function signup({name,email,phone,pw,code}){
   S.session=a.id; notify(a.id,'Bienvenue chez FRUWA ! Votre compte FRUWIES est ouvert.'); return {ok:true};
 }
 async function login({email,pw}){
+  if(typeof CL!=='undefined'&&CL.on){
+    const {data,error}=await CL.sb.auth.signInWithPassword({email:(email||'').trim().toLowerCase(),password:pw||''}); if(error) return {ok:false,err:cloudErr(error)};
+    await cloudAttach(data.user); S.fwUse=0; S.promoApplied=''; return {ok:true};
+  }
   const a=S.accounts.find(x=>x.email===(email||'').trim().toLowerCase());
   if(!a || a.pw!==await hashPw(pw||'')) return {ok:false,err:'E-mail ou mot de passe incorrect.'};
   S.session=a.id; S.fwUse=0; S.promoApplied=''; return {ok:true};
 }
-function logout(){ S.session=null; S.fwUse=0; S.promoApplied=''; S.promoInput='' }
+function logout(){ S.session=null; S.fwUse=0; S.promoApplied=''; S.promoInput='';
+  if(typeof CL!=='undefined'&&CL.on){ try{ CL.sb.auth.signOut() }catch(e){} CL.user=null; CL.role=null; CL.sent={}; S.staffSession=null; S.orders=[] } }
 /* Suppression du compte : les données personnelles sont effacées. Les commandes restent (obligation comptable), sans nom ni coordonnées. */
 function deleteAccount(accId){
   const a=acct(accId); if(!a||a.deleted) return {ok:false,err:'Compte introuvable.'};
@@ -1163,7 +1176,7 @@ function authForms(prefix){
       <div class="err" data-err aria-live="polite"></div>
       <button class="btn green" type="submit">Se connecter</button>
       <button class="link small" type="button" data-act="forgot" style="justify-self:start">Mot de passe oublié ?</button>
-      <p class="small muted">Comptes de démonstration : <b>client.a@exemple.fr</b> ou <b>client.b@exemple.fr</b>, mot de passe <b>demo1234</b>.</p>
+      ${(typeof CL!=='undefined'&&CL.on)?'<p class="small muted">Pas encore de compte ? Touchez « Créer un compte ».</p>':'<p class="small muted">Comptes de démonstration : <b>client.a@exemple.fr</b> ou <b>client.b@exemple.fr</b>, mot de passe <b>demo1234</b>.</p>'}
     </form>`
   :mode==='forgot'?`<form class="panel" data-form="forgot" novalidate>
       <p>Entrez votre e-mail : sur le vrai site, vous recevrez un lien pour choisir un nouveau mot de passe.</p>
@@ -1431,7 +1444,7 @@ V.admin=()=>{
   const head=`<div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap"><div><span class="tag or">Espace administrateur</span><h1 style="font-size:clamp(1.8rem,6vw,2.6rem);margin-top:8px">Tableau de bord</h1></div>
     <label class="cb" for="ad-open"><input type="checkbox" id="ad-open" data-act="setOpen" ${S.settings.open?'checked':''}> Prise de commande ${S.settings.open?'ouverte':'fermée'}</label></div>
     <p class="small">Connecté : <b>${esc(staffMe().name)}</b> (administrateur) · <a href="#pro">Espace pro</a> · <button class="link small" data-act="staffLogout">Se déconnecter</button></p>
-    <p class="${SH.live?'msg ok':'msg info'}">${SH.live?'Connecté à la base partagée : vos changements de produits, prix, codes promo et réglages apparaissent tout de suite sur le site et dans l\'application, pour tous les visiteurs.':SH.stale?'La base partagée ne répond pas pour l\'instant : les données affichées peuvent être anciennes.':'Mode local : vos changements ne valent que pour ce navigateur (la base partagée n\'est disponible que sur claude.ai).'}</p>
+    ${(typeof CL!=='undefined'&&CL.on)?`<p class="${CL.ok===false?'msg ko':'msg ok'}">${CL.ok===false?'Connexion à la base impossible pour l\'instant : les commandes affichées peuvent être anciennes.':'Commandes et comptes clients en ligne : vous voyez les commandes de tous les téléphones, et vos changements de statut arrivent chez le client.'}</p><p class="msg info">Produits, prix, codes promo et réglages : vos changements ne valent pour l\'instant que sur ce téléphone.</p>`:`<p class="${SH.live?'msg ok':'msg info'}">${SH.live?'Connecté à la base partagée : vos changements de produits, prix, codes promo et réglages apparaissent tout de suite sur le site et dans l\'application, pour tous les visiteurs.':SH.stale?'La base partagée ne répond pas pour l\'instant : les données affichées peuvent être anciennes.':'Mode local : vos changements ne valent que pour ce navigateur (la base partagée n\'est disponible que sur claude.ai).'}</p>`}
     <div class="kpis">
       <div><span class="muted small">Commandes</span><b class="num">${live.length}</b></div>
       <div><span class="muted small">Produits encaissés</span><b class="num">${eur(ca)}</b></div>
@@ -1658,6 +1671,12 @@ function adReglages(){
 
 /* ================= ESPACE PRO : livreurs et administrateur ================= */
 async function staffLogin(email,pw){
+  if(typeof CL!=='undefined'&&CL.on){
+    const {data,error}=await CL.sb.auth.signInWithPassword({email:(email||'').trim().toLowerCase(),password:pw||''}); if(error) return {ok:false,err:cloudErr(error)};
+    await cloudAttach(data.user);
+    if(!CL.role) return {ok:false,err:'Ce compte n\'a pas accès à l\'Espace pro. Demandez à l\'administrateur de vous ajouter.'};
+    const m=S.staff.find(x=>x.id===data.user.id); S.staffSession=m.id; return {ok:true,s:m};
+  }
   const m=S.staff.find(x=>x.email===(email||'').trim().toLowerCase());
   if(!m || m.pw!==await hashPw(pw||'')) return {ok:false,err:'E-mail ou mot de passe incorrect.'};
   if(m.role==='admin' && SH.user && !SH.canAdmin) return {ok:false,err:'Ce compte administrateur ne peut être utilisé que par le propriétaire de FRUWA.'};
@@ -1922,7 +1941,7 @@ function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me()
     </div>
     <div class="phone"><div class="screen">
       <div class="ap-status"><span>9:41</span><div class="island"></div><span class="ic"><i style="width:16px;height:9px"></i><i style="width:22px;height:11px;border-radius:3px"></i></span></div>
-      <div class="demo-note">Version d’essai · prix d’exemple · commandes non envoyées</div><div class="ap-view" id="apView">${gate?AV.gate():AV[A.tab]()}</div>
+      <div class="demo-note">Version d’essai · prix d’exemple · commandes envoyées à FRUWA</div><div class="ap-view" id="apView">${gate?AV.gate():AV[A.tab]()}</div>
       <nav ${gate?'hidden':''} class="ap-tabbar" aria-label="Navigation de l'application">${tabs.map(([k,l,i])=>`<button data-act="a-tab" data-id="${k}" ${A.tab===k||(k==='cart'&&A.tab==='checkout')||(k==='account'&&(A.tab==='fruwies'||A.tab==='pro'))?'aria-current="page"':''}>${aicon(i)}${l}${k==='cart'&&n?`<span class="ap-badge">${n}</span>`:''}</button>`).join('')}</nav>
       ${appSheet()}
       ${A.push?`<div class="ap-push ${A.pushAnim?'anim':''}" role="status"><span class="ico">FRU</span><span><b>FRUWA</b><br>${esc(A.push)}</span></div>`:''}
@@ -1967,7 +1986,7 @@ function chrome(v){
   $('#acctLink').textContent=a?a.name.split(' ')[0]:'Connexion';
   const cur=location.hash||'#accueil', nav=full=>[['#produits',full?'Tous les produits':'Tous'],...activeCats().map(c=>[catHash(c.id),c.name]),['#paniers',full?'Nos 8 paniers':'Paniers'],['#fruwies','FRUWIES']].map(([h,l])=>`<a href="${h}" ${h===cur?'aria-current="page"':''}>${esc(l)}</a>`).join('');
   $('#mainNav').innerHTML=nav(true); $('#mobNav').innerHTML=nav(false);
-  const sy=$('#sync'); sy.textContent=SH.live?'Site et application synchronisés':SH.db?'Connexion à la base…':'Mode local'; sy.classList.toggle('on',SH.live);
+  const sy=$('#sync'); sy.textContent=SH.live?'Site et application synchronisés':SH.db?'Connexion à la base…':'Mode local'; sy.classList.toggle('on',SH.live); if(typeof CL!=='undefined'&&CL.on){ sy.textContent=CL.ok===false?'Hors ligne':'Commandes en ligne'; sy.classList.toggle('on',CL.ok!==false) }
   $('#bottombar').hidden=['commande','admin','confirmation','compte','app','pro','mentions','cgv','confidentialite'].includes(v);
   $('#cookieBar').hidden=!!S.cookieOk||v==='app';
   const btn=$('#bottomBtn');
@@ -2130,6 +2149,7 @@ document.addEventListener('submit',async e=>{
   }
   if(form==='login'){ const r=await login({email:F('email'),pw:f.elements.pw.value}); if(!r.ok) return fail(r.err); toast('Bienvenue !'); save(); render(false); return }
   if(form==='signup'){ const r=await signup({name:F('name'),email:F('email'),phone:F('phone'),pw:f.elements.pw.value,code:F('code')}); if(!r.ok) return fail(r.err); S.authMode='login'; toast('Compte créé, avec votre compte FRUWIES'); save(); render(false); return }
+  if(form==='forgot' && typeof CL!=='undefined'&&CL.on) return fail('Pour le moment, contactez FRUWA pour réinitialiser votre mot de passe.');
   if(form==='forgot'){ const a=S.accounts.find(x=>x.email===F('email').toLowerCase()); if(!a) return fail('Aucun compte avec cet e-mail.'); if(f.elements.pw.value.length<8) return fail('8 caractères minimum.'); a.pw=await hashPw(f.elements.pw.value); S.authMode='login'; toast('Mot de passe modifié. Connectez-vous.'); save(); render(false); return }
   if(form==='profile'){ const a=me(); if(!F('name')) return fail('Indiquez votre nom.'); if(F('phone').replace(/\D/g,'').length<10) return fail('Téléphone invalide.'); a.name=F('name'); a.phone=F('phone'); toast('Informations enregistrées'); save(); render(true); return }
   if(form==='addr'){ const cp=F('cp'), city=addrFromCp(cp); if(!F('address')) return fail('Indiquez l\'adresse.'); if(!city) return fail('Ce code postal n\'est pas dans notre zone de livraison.'); me().addresses.push({id:'ad'+Date.now().toString(36),address:F('address'),cp,city}); toast('Adresse ajoutée'); save(); render(true); return }
@@ -2196,6 +2216,7 @@ document.addEventListener('submit',async e=>{
     const notes=F('notes'), repl=F('repl');
     const r=createOrder({accId:a.id,cart:S.cart,date:date.value,address,city,cp,phone:a.phone,pay:f.querySelector('[name=pay]:checked').value,fwUse:S.fwUse||0,promoCode:S.promoApplied,fee:null,source:'app',notes,repl});
     if(!r.ok) return fail(r.err);
+    if(typeof CL!=='undefined'&&CL.on && !(await cloudInsert(r.order))) toast('Commande enregistrée sur ce téléphone : elle sera envoyée dès que la connexion revient.');
     if(sel==='new'||!a.addresses.length) a.addresses.push({id:'ad'+Date.now().toString(36),address,cp,city,notes}); else { const ad=a.addresses.find(x=>x.id===sel); if(ad) ad.notes=notes }
     S.cart={p:{},b:{}}; S.fwUse=0; S.promoApplied=''; S.promoInput=''; AP().tab='orders'; appPush(`Commande ${r.order.id} confirmée. Livraison ${fmtDate(fromIso(r.order.date))}.`); save(); render(false); return;
   }
@@ -2208,12 +2229,93 @@ document.addEventListener('submit',async e=>{
     const a=me(), city=g('co-city'), notes=($('#co-notes')?.value||'').trim(), repl=document.querySelector('[name=repl]:checked')?.value;
     const r=createOrder({accId:a.id,cart:S.cart,date:date.value,address:addr,city,cp,phone:a.phone,pay:document.querySelector('[name=pay]:checked').value,fwUse:S.fwUse||0,promoCode:S.promoApplied,fee:totals().sub>=FREE_FROM?0:null,source:'site',notes,repl});
     if(!r.ok) return errEl.textContent=r.err;
+    if(typeof CL!=='undefined'&&CL.on && !(await cloudInsert(r.order))) toast('Commande enregistrée : elle sera envoyée dès que la connexion revient.');
     const ex=a.addresses.find(x=>x.address===addr&&x.cp===cp); if(ex) ex.notes=notes; else a.addresses.push({id:'ad'+Date.now().toString(36),address:addr,cp,city,notes});
     S.cart={p:{},b:{}}; S.fwUse=0; S.refInput=''; S.notes=null; S.promoApplied=''; S.promoInput=''; save(); location.hash='#confirmation';
   }
 });
 
+
+/* ================= EN LIGNE (Supabase) =================
+   Actif seulement si la page définit window.FRUWA_CLOUD (version installable).
+   Comptes clients et commandes sont alors partagés entre tous les téléphones :
+   l'équipe (table staff) voit toutes les commandes et change leur statut. */
+var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:null};
+const isUuid=x=>/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(x||''));
+function cloudErr(e){ const m=String(e?.message||e||'');
+  if(/invalid login/i.test(m)) return 'E-mail ou mot de passe incorrect.';
+  if(/not confirmed/i.test(m)) return 'Confirmez d\'abord votre e-mail (lien reçu par e-mail), puis reconnectez-vous.';
+  if(/already registered|already exists/i.test(m)) return 'Un compte existe déjà avec cet e-mail. Connectez-vous.';
+  if(/rate limit|too many/i.test(m)) return 'Trop d\'essais. Patientez quelques minutes.';
+  if(/password/i.test(m)) return 'Mot de passe refusé : 8 caractères minimum.';
+  if(/fetch|network/i.test(m)) return 'Pas de connexion. Vérifiez votre réseau et réessayez.';
+  return 'Erreur : '+m }
+async function cloudInit(){
+  const C=window.FRUWA_CLOUD; if(!C||!window.supabase) return;
+  CL.sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}); CL.on=true;
+  S.seq=Math.max(S.seq||1001,900001);
+  if(S.session && !isUuid(S.session)) S.session=null;          // anciens comptes de démonstration
+  if(S.staffSession && !isUuid(S.staffSession)) S.staffSession=null;
+  S.orders=S.orders.filter(o=>o.rid||o.cloudPending);
+  try{ const {data}=await CL.sb.auth.getSession(); if(data.session) await cloudAttach(data.session.user); else { S.session=null; S.staffSession=null } }catch(e){}
+  setInterval(()=>{ if(document.visibilityState==='visible') cloudPull() },20000);
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') cloudPull() });
+  save(); render(true);
+}
+async function cloudAttach(user){
+  const md=user.user_metadata||{}; let prof=null;
+  try{ prof=(await CL.sb.from('profiles').select('*').eq('id',user.id).maybeSingle()).data }catch(e){}
+  if(!prof){ prof={id:user.id,name:md.name||'',phone:md.phone||'',data:{}}; try{ await CL.sb.from('profiles').upsert(prof) }catch(e){} }
+  let a=acct(user.id);
+  if(!a){ a={id:user.id,name:prof.name||user.email,email:user.email,phone:prof.phone||'',pw:null,code:genCode(),referredBy:null,welcomeUsed:false,addresses:[],created:iso(new Date())}; S.accounts.push(a) }
+  a.name=prof.name||a.name; a.phone=prof.phone||a.phone; a.email=user.email;
+  if(Array.isArray(prof.data?.addresses)) a.addresses=prof.data.addresses;
+  CL.sentProf=JSON.stringify({name:a.name,phone:a.phone,addresses:a.addresses});
+  CL.user=user; S.session=user.id;
+  try{ CL.role=(await CL.sb.from('staff').select('role').eq('user_id',user.id).maybeSingle()).data?.role||null }catch(e){ CL.role=null }
+  if(CL.role){ let m=S.staff.find(x=>x.id===user.id); if(!m){ m={id:user.id,name:a.name,email:user.email,role:CL.role,pw:null}; S.staff.push(m) } m.role=CL.role; m.name=a.name }
+  else if(S.staffSession===user.id) S.staffSession=null;
+  await cloudPull();
+}
+async function cloudInsert(o){
+  try{
+    const {data,error}=await CL.sb.from('orders').insert({data:o}).select('id').single(); if(error) throw error;
+    const old=o.id; o.rid=data.id; o.id='F-'+(1000+data.id); delete o.cloudPending;
+    S.notifs.forEach(n=>{ if(n.text) n.text=n.text.split(old).join(o.id) });
+    S.ledger.forEach(t=>{ if(t.order===old){ t.order=o.id; t.reason=String(t.reason||'').split(old).join(o.id); if(t.key) t.key=t.key.split(old).join(o.id) } });
+    CL.sent[o.rid]=JSON.stringify(o); return true;
+  }catch(e){ o.cloudPending=true; return false }
+}
+async function cloudPull(){
+  if(!CL.on||!CL.user||CL.busy) return; CL.busy=true;
+  try{
+    for(const o of S.orders.filter(x=>x.cloudPending&&x.acc===CL.user.id)) await cloudInsert(o);
+    const {data,error}=await CL.sb.from('orders').select('*').order('id'); if(error) throw error;
+    const remote=data.map(row=>{ const o={...row.data}; o.rid=row.id; o.id='F-'+(1000+row.id); o.acc=row.user_id; o.status=row.status; delete o.cloudPending; return o });
+    const local=Object.fromEntries(S.orders.filter(o=>o.rid).map(o=>[o.rid,o]));
+    // une modification de l'équipe pas encore envoyée garde la main
+    const merged=remote.map(o=>{ const l=local[o.rid]; return (l && CL.role && CL.sent[o.rid]!==JSON.stringify(l) && CL.sent[o.rid]!==undefined)?l:o });
+    merged.forEach(o=>{ if(!(local[o.rid] && merged.includes(local[o.rid]))) CL.sent[o.rid]=JSON.stringify(o) });
+    S.orders=merged.concat(S.orders.filter(o=>o.cloudPending));
+    if(CL.role){ try{ const pr=(await CL.sb.from('profiles').select('id,name,phone')).data||[];
+      pr.forEach(x=>{ let a=acct(x.id); if(!a){ a={id:x.id,name:x.name||'Client',email:'',phone:x.phone||'',pw:null,code:null,referredBy:null,welcomeUsed:false,addresses:[],created:''}; S.accounts.push(a) } else if(x.id!==CL.user.id){ a.name=x.name||a.name; a.phone=x.phone||a.phone } }) }catch(e){} }
+    S.orders.forEach(o=>{ const a=acct(o.acc); if(a&&!a.email&&o.email) a.email=o.email; if(o.acc===CL.user.id) settle(o) });
+    CL.ok=true; save(); softRender();
+  }catch(e){ CL.ok=false }
+  finally{ CL.busy=false }
+}
+function cloudPushDirty(){
+  if(!CL.on||!CL.user) return;
+  const a=acct(CL.user.id);
+  if(a){ const j=JSON.stringify({name:a.name,phone:a.phone,addresses:a.addresses}); if(j!==CL.sentProf){ CL.sentProf=j;
+    CL.sb.from('profiles').upsert({id:a.id,name:a.name,phone:a.phone,data:{addresses:a.addresses}}).then(({error})=>{ if(error) CL.sentProf='' }) } }
+  if(!CL.role) return;
+  S.orders.forEach(o=>{ if(!o.rid) return; const j=JSON.stringify(o); if(CL.sent[o.rid]===j) return; CL.sent[o.rid]=j;
+    CL.sb.from('orders').update({status:o.status,data:o}).eq('id',o.rid).then(({error})=>{ if(error){ delete CL.sent[o.rid]; toast('Modification non enregistrée en ligne. Réessayez.') } }) });
+}
+
 render(false);
 initShared();
+cloudInit();
 setInterval(()=>chrome(route.cur),60000);
 </script>
