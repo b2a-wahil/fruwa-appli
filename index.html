@@ -690,11 +690,12 @@ async function initShared(){
   }catch(e){ softRender() }
 }
 async function writeDoc(path,data){
+  if(typeof CL!=='undefined'&&CL.on) return cloudShopPush(path);
   if(!SH.db){ save(); return true }
   try{ await SH.db.doc(path).set(data); return true }
   catch(e){ toast(e.code==='invalid_argument'?'Modification refusée : réservée à l\'administrateur.':'Enregistrement impossible, réessayez.'); return false }
 }
-async function deleteDoc(path){ if(!SH.db){ save(); return true } try{ await SH.db.doc(path).delete(); return true }catch(e){ toast('Suppression impossible.'); return false } }
+async function deleteDoc(path){ if(typeof CL!=='undefined'&&CL.on) return cloudShopPush(path); if(!SH.db){ save(); return true } try{ await SH.db.doc(path).delete(); return true }catch(e){ toast('Suppression impossible.'); return false } }
 const cleanProduct=p=>({name:p.name,cat:p.cat,unit:p.unit==='piece'?'piece':'kg',sub:p.sub||'',origin:p.origin||'',pk:p.pk,color:p.color||'#9AA59C',shape:p.shape||'round',visible:p.visible!==false,out:!!p.out,featured:!!p.featured,order:p.order??999});
 async function saveProduct(p){ return writeDoc('products/'+p.id,cleanProduct(p)) }
 async function saveCat(c){ return writeDoc('categories/'+c.id,{name:c.name,order:c.order??0,active:c.active!==false}) }
@@ -1444,7 +1445,7 @@ V.admin=()=>{
   const head=`<div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap"><div><span class="tag or">Espace administrateur</span><h1 style="font-size:clamp(1.8rem,6vw,2.6rem);margin-top:8px">Tableau de bord</h1></div>
     <label class="cb" for="ad-open"><input type="checkbox" id="ad-open" data-act="setOpen" ${S.settings.open?'checked':''}> Prise de commande ${S.settings.open?'ouverte':'fermée'}</label></div>
     <p class="small">Connecté : <b>${esc(staffMe().name)}</b> (administrateur) · <a href="#pro">Espace pro</a> · <button class="link small" data-act="staffLogout">Se déconnecter</button></p>
-    ${(typeof CL!=='undefined'&&CL.on)?`<p class="${CL.ok===false?'msg ko':'msg ok'}">${CL.ok===false?'Connexion à la base impossible pour l\'instant : les commandes affichées peuvent être anciennes.':'Commandes et comptes clients en ligne : vous voyez les commandes de tous les téléphones, et vos changements de statut arrivent chez le client.'}</p><p class="msg info">Produits, prix, codes promo et réglages : vos changements ne valent pour l\'instant que sur ce téléphone.</p>`:`<p class="${SH.live?'msg ok':'msg info'}">${SH.live?'Connecté à la base partagée : vos changements de produits, prix, codes promo et réglages apparaissent tout de suite sur le site et dans l\'application, pour tous les visiteurs.':SH.stale?'La base partagée ne répond pas pour l\'instant : les données affichées peuvent être anciennes.':'Mode local : vos changements ne valent que pour ce navigateur (la base partagée n\'est disponible que sur claude.ai).'}</p>`}
+    ${(typeof CL!=='undefined'&&CL.on)?`<p class="${CL.ok===false?'msg ko':'msg ok'}">${CL.ok===false?'Connexion à la base impossible pour l\'instant : les commandes affichées peuvent être anciennes.':'Tout est en ligne : vous voyez les commandes de tous les téléphones. Vos changements de statut, de produits, de prix, de codes promo et de réglages arrivent sur tous les téléphones (en moins de 20 secondes).'}</p>`:`<p class="${SH.live?'msg ok':'msg info'}">${SH.live?'Connecté à la base partagée : vos changements de produits, prix, codes promo et réglages apparaissent tout de suite sur le site et dans l\'application, pour tous les visiteurs.':SH.stale?'La base partagée ne répond pas pour l\'instant : les données affichées peuvent être anciennes.':'Mode local : vos changements ne valent que pour ce navigateur (la base partagée n\'est disponible que sur claude.ai).'}</p>`}
     <div class="kpis">
       <div><span class="muted small">Commandes</span><b class="num">${live.length}</b></div>
       <div><span class="muted small">Produits encaissés</span><b class="num">${eur(ca)}</b></div>
@@ -2240,7 +2241,36 @@ document.addEventListener('submit',async e=>{
    Actif seulement si la page définit window.FRUWA_CLOUD (version installable).
    Comptes clients et commandes sont alors partagés entre tous les téléphones :
    l'équipe (table staff) voit toutes les commandes et change leur statut. */
-var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:null};
+var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:null,shopAt:null,shopBusy:false};
+/* Produits, catalogues, codes promo et réglages : une seule fiche en ligne (table shop), lue par tous,
+   modifiée seulement par l'administrateur. Les prix d'achat sont à part (table shop_private, admin seulement). */
+function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings;
+  return {products:S.products.map(p=>({...cleanProduct(p),id:p.id})),cats:S.cats.map(c=>({id:c.id,name:c.name,order:c.order??0,active:c.active!==false})),
+    promos:S.promos.map(x=>({...x})),settings:{open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}} }
+function applyShop(d){
+  if(Array.isArray(d.products)&&d.products.length) S.products=d.products.map(x=>({...x})).sort((a,b)=>(a.order??999)-(b.order??999));
+  if(Array.isArray(d.cats)&&d.cats.length) S.cats=d.cats.map(x=>({...x}));
+  if(Array.isArray(d.promos)) S.promos=d.promos.map(x=>({...x}));
+  if(d.settings){ S.settings={...DEFAULT_SETTINGS,...d.settings}; applySettings() } }
+async function cloudShopPush(path){
+  if(CL.role!=='admin'){ toast('Modification refusée : réservée à l\'administrateur.'); cloudShopPull(true); return false }
+  try{
+    if(String(path).startsWith('private/')){ const {error}=await CL.sb.from('shop_private').upsert({id:1,data:{...S.costs}}); if(error) throw error; save(); return true }
+    const {data,error}=await CL.sb.from('shop').upsert({id:1,data:shopPayload()}).select('updated_at').single(); if(error) throw error;
+    CL.shopAt=data.updated_at; save(); return true;
+  }catch(e){ toast('Enregistrement en ligne impossible. Vérifiez la connexion et réessayez.'); return false }
+}
+async function cloudShopPull(force){
+  if(!CL.on||CL.shopBusy) return; CL.shopBusy=true;
+  try{
+    const {data,error}=await CL.sb.from('shop').select('data,updated_at').eq('id',1).maybeSingle(); if(error) throw error;
+    let ch=false;
+    if(data && (force || data.updated_at!==CL.shopAt)){ CL.shopAt=data.updated_at; applyShop(data.data||{}); ch=true }
+    if(CL.role==='admin'){ const pr=(await CL.sb.from('shop_private').select('data').eq('id',1).maybeSingle()).data; if(pr&&JSON.stringify(pr.data)!==JSON.stringify(S.costs)){ S.costs={...pr.data}; ch=true } }
+    if(ch){ save(); softRender() }
+  }catch(e){}
+  finally{ CL.shopBusy=false }
+}
 const isUuid=x=>/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(x||''));
 function cloudErr(e){ const m=String(e?.message||e||'');
   if(/invalid login/i.test(m)) return 'E-mail ou mot de passe incorrect.';
@@ -2257,9 +2287,10 @@ async function cloudInit(){
   if(S.session && !isUuid(S.session)) S.session=null;          // anciens comptes de démonstration
   if(S.staffSession && !isUuid(S.staffSession)) S.staffSession=null;
   S.orders=S.orders.filter(o=>o.rid||o.cloudPending);
+  await cloudShopPull();
   try{ const {data}=await CL.sb.auth.getSession(); if(data.session) await cloudAttach(data.session.user); else { S.session=null; S.staffSession=null } }catch(e){}
-  setInterval(()=>{ if(document.visibilityState==='visible') cloudPull() },20000);
-  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') cloudPull() });
+  setInterval(()=>{ if(document.visibilityState==='visible'){ cloudShopPull(); cloudPull() } },20000);
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ cloudShopPull(); cloudPull() } });
   save(); render(true);
 }
 async function cloudAttach(user){
@@ -2275,6 +2306,7 @@ async function cloudAttach(user){
   try{ CL.role=(await CL.sb.from('staff').select('role').eq('user_id',user.id).maybeSingle()).data?.role||null }catch(e){ CL.role=null }
   if(CL.role){ let m=S.staff.find(x=>x.id===user.id); if(!m){ m={id:user.id,name:a.name,email:user.email,role:CL.role,pw:null}; S.staff.push(m) } m.role=CL.role; m.name=a.name }
   else if(S.staffSession===user.id) S.staffSession=null;
+  if(CL.role==='admin') await cloudShopPull();
   await cloudPull();
 }
 async function cloudInsert(o){
@@ -2299,7 +2331,14 @@ async function cloudPull(){
     S.orders=merged.concat(S.orders.filter(o=>o.cloudPending));
     if(CL.role){ try{ const pr=(await CL.sb.from('profiles').select('id,name,phone')).data||[];
       pr.forEach(x=>{ let a=acct(x.id); if(!a){ a={id:x.id,name:x.name||'Client',email:'',phone:x.phone||'',pw:null,code:null,referredBy:null,welcomeUsed:false,addresses:[],created:''}; S.accounts.push(a) } else if(x.id!==CL.user.id){ a.name=x.name||a.name; a.phone=x.phone||a.phone } }) }catch(e){} }
-    S.orders.forEach(o=>{ const a=acct(o.acc); if(a&&!a.email&&o.email) a.email=o.email; if(o.acc===CL.user.id) settle(o) });
+    S.orders.forEach(o=>{ const a=acct(o.acc); if(a&&!a.email&&o.email) a.email=o.email });
+    // Fruwies du client recalculés depuis ses commandes en ligne (même sur un nouveau téléphone)
+    const mine=S.orders.filter(o=>o.acc===CL.user.id&&o.rid).sort((x,y)=>x.rid-y.rid), meA=acct(CL.user.id);
+    mine.forEach(o=>{
+      if(o.fwUse) addTx({acc:o.acc,type:T.USE,delta:-o.fwUse,order:o.id,reason:`Réduction de ${eur(o.fwDisc)} sur la commande ${o.id}`,key:'use:'+o.id});
+      if(o.status==='Annulée'&&o.fwUse) addTx({acc:o.acc,type:T.CANCEL,delta:o.fwUse,order:o.id,reason:`Fruwies rendus : commande ${o.id} annulée avant livraison`,key:'cancel:'+o.id});
+      settle(o) });
+    if(meA) meA.welcomeUsed=mine.some(o=>o.welcome&&o.status!=='Annulée');
     CL.ok=true; save(); softRender();
   }catch(e){ CL.ok=false }
   finally{ CL.busy=false }
