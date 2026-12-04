@@ -1,0 +1,13 @@
+FRUWA — application web installable (version d'essai)
+
+1. Dépose TOUT le contenu de ce dossier (index.html, manifest.webmanifest, sw.js, le dossier icones)
+   dans un dossier de ton hébergement Hostinger, par ex. public_html/appli/
+   (Gestionnaire de fichiers > Importer). Le site doit être en https (certificat SSL actif).
+2. Sur l'iPhone : ouvre l'adresse dans Safari (ex. https://fruwa.fr/appli/),
+   bouton Partager > « Sur l'écran d'accueil » > Ajouter.
+   Sur Android : Chrome > menu ⋮ > « Installer l'application ».
+3. L'icône FRUWA apparaît ; l'appli s'ouvre en plein écran.
+
+Comptes de démonstration : client.a@exemple.fr / demo1234
+
+Limites : prix d'exemple, commandes enregistrées seulement sur le téléphone (rien n'est envoyé).
