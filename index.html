@@ -989,7 +989,7 @@ async function signup({name,email,phone,pw,code}){
     const {data,error}=await CL.sb.auth.signUp({email,password:pw,options:{data:{name,phone}}}); if(error) return {ok:false,err:cloudErr(error)};
     if(!data.session) return {ok:false,err:'Compte créé ! Ouvrez l\'e-mail de confirmation reçu, puis connectez-vous.'};
     try{ await CL.sb.from('profiles').upsert({id:data.user.id,name,phone,data:parrain?{ref:rc,referredBy:parrain}:{}}) }catch(e){}
-    await cloudAttach(data.user); notify(data.user.id,'Bienvenue chez FRUWA ! Votre compte FRUWIES est ouvert.'); return {ok:true};
+    await cloudAttach(data.user); pushCall({action:'signup'}); notify(data.user.id,'Bienvenue chez FRUWA ! Votre compte FRUWIES est ouvert.'); return {ok:true};
   }
   if(S.accounts.some(a=>a.email===email)) return {ok:false,err:'Un compte existe déjà avec cet e-mail. Connectez-vous.'};
   if(code && !S.accounts.some(a=>a.code===code.trim().toUpperCase())) return {ok:false,err:'Ce code de parrainage n\'existe pas.'};
