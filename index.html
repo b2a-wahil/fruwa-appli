@@ -1213,7 +1213,14 @@ V.fruwies=()=>`<div class="block">
 </div>`;
 
 /* ---- Connexion / inscription (utilisé par le site et l'application) ---- */
+const CLON=()=>typeof CL!=='undefined'&&CL.on;
 function authForms(prefix){
+  if(CLON()&&S.recovery) return `<form class="panel" data-form="newpw" novalidate><h3>Nouveau mot de passe</h3>
+      <p class="small muted">Choisissez votre nouveau mot de passe pour ${esc(S.recovery)}.</p>
+      <label class="f" for="${prefix}n-pw">Nouveau mot de passe (8 caractères minimum)<input type="password" id="${prefix}n-pw" name="pw" autocomplete="new-password"></label>
+      <label class="f" for="${prefix}n-pw2">Confirmez le mot de passe<input type="password" id="${prefix}n-pw2" name="pw2" autocomplete="new-password"></label>
+      <div class="err" data-err aria-live="polite"></div>
+      <button class="btn green" type="submit">Enregistrer et me connecter</button></form>`;
   const mode=S.authMode||'login';
   return `<div class="tabs" role="group" aria-label="Connexion ou inscription"><button data-act="authMode" data-id="login" aria-pressed="${mode==='login'}">Se connecter</button><button data-act="authMode" data-id="signup" aria-pressed="${mode==='signup'}">Créer un compte</button></div>
   ${mode==='login'?`<form class="panel" data-form="login" novalidate>
@@ -1224,13 +1231,19 @@ function authForms(prefix){
       <button class="link small" type="button" data-act="forgot" style="justify-self:start">Mot de passe oublié ?</button>
       ${(typeof CL!=='undefined'&&CL.on)?'<p class="small muted">Pas encore de compte ? Touchez « Créer un compte ».</p>':'<p class="small muted">Comptes de démonstration : <b>client.a@exemple.fr</b> ou <b>client.b@exemple.fr</b>, mot de passe <b>demo1234</b>.</p>'}
     </form>`
-  :mode==='forgot'?`<form class="panel" data-form="forgot" novalidate>
+  :mode==='forgot'?(CLON()?`<form class="panel" data-form="forgot" novalidate>
+      ${S.resetSent?`<p class="msg ok">E-mail envoyé à <b>${esc(S.resetSent)}</b>. Ouvrez le lien qu'il contient pour choisir un nouveau mot de passe. Pensez à regarder dans les courriers indésirables.</p>`:'<p>Entrez votre e-mail : vous recevrez un lien pour choisir un nouveau mot de passe.</p>'}
+      <label class="f" for="${prefix}f-email">E-mail<input type="email" id="${prefix}f-email" name="email" autocomplete="email" value="${esc(S.resetSent||'')}"></label>
+      <div class="err" data-err aria-live="polite"></div>
+      <button class="btn green" type="submit">${S.resetSent?'Renvoyer le lien':'Recevoir le lien'}</button>
+      <button class="link small" type="button" data-act="authMode" data-id="login" style="justify-self:start">‹ Retour à la connexion</button>
+    </form>`:`<form class="panel" data-form="forgot" novalidate>
       <p>Entrez votre e-mail : sur le vrai site, vous recevrez un lien pour choisir un nouveau mot de passe.</p>
       <label class="f" for="${prefix}f-email">E-mail<input type="email" id="${prefix}f-email" name="email" autocomplete="email"></label>
       <label class="f" for="${prefix}f-pw">Nouveau mot de passe (démo)<input type="password" id="${prefix}f-pw" name="pw" autocomplete="new-password"></label>
       <div class="err" data-err aria-live="polite"></div>
       <button class="btn green" type="submit">Réinitialiser</button>
-    </form>`
+    </form>`)
   :`<form class="panel" data-form="signup" novalidate>
       <label class="f" for="${prefix}s-name">Nom et prénom<input type="text" id="${prefix}s-name" name="name" autocomplete="name"></label>
       <label class="f" for="${prefix}s-email">E-mail<input type="email" id="${prefix}s-email" name="email" autocomplete="email"></label>
@@ -2204,7 +2217,12 @@ document.addEventListener('submit',async e=>{
   }
   if(form==='login'){ const r=await login({email:F('email'),pw:f.elements.pw.value}); if(!r.ok) return fail(r.err); toast('Bienvenue !'); save(); render(false); return }
   if(form==='signup'){ const r=await signup({name:F('name'),email:F('email'),phone:F('phone'),pw:f.elements.pw.value,code:F('code')}); if(!r.ok) return fail(r.err); S.authMode='login'; toast('Compte créé, avec votre compte FRUWIES'); save(); render(false); return }
-  if(form==='forgot' && typeof CL!=='undefined'&&CL.on) return fail('Pour le moment, contactez FRUWA pour réinitialiser votre mot de passe.');
+  if(form==='forgot' && CLON()){ const em=F('email').toLowerCase(); if(!/^\S+@\S+\.\S+$/.test(em)) return fail('Indiquez un e-mail valide.');
+    const {error}=await CL.sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname}); if(error) return fail(cloudErr(error));
+    S.resetSent=em; save(); render(true); toast('E-mail envoyé'); return }
+  if(form==='newpw'){ const pw=f.elements.pw.value, pw2=f.elements.pw2.value; if(pw.length<8) return fail('Le mot de passe doit faire au moins 8 caractères.'); if(pw!==pw2) return fail('Les deux mots de passe ne sont pas identiques.');
+    const {data,error}=await CL.sb.auth.updateUser({password:pw}); if(error) return fail(cloudErr(error));
+    S.recovery=null; S.resetSent=null; S.authMode='login'; await cloudAttach(data.user); save(); render(false); toast('Mot de passe modifié. Vous êtes connecté.'); return }
   if(form==='forgot'){ const a=S.accounts.find(x=>x.email===F('email').toLowerCase()); if(!a) return fail('Aucun compte avec cet e-mail.'); if(f.elements.pw.value.length<8) return fail('8 caractères minimum.'); a.pw=await hashPw(f.elements.pw.value); S.authMode='login'; toast('Mot de passe modifié. Connectez-vous.'); save(); render(false); return }
   if(form==='profile'){ const a=me(); if(!F('name')) return fail('Indiquez votre nom.'); if(F('phone').replace(/\D/g,'').length<10) return fail('Téléphone invalide.'); a.name=F('name'); a.phone=F('phone'); toast('Informations enregistrées'); save(); render(true); return }
   if(form==='addr'){ const cp=F('cp'), city=addrFromCp(cp); if(!F('address')) return fail('Indiquez l\'adresse.'); if(!city) return fail('Ce code postal n\'est pas dans notre zone de livraison.'); me().addresses.push({id:'ad'+Date.now().toString(36),address:F('address'),cp,city}); toast('Adresse ajoutée'); save(); render(true); return }
@@ -2399,13 +2417,21 @@ function cloudErr(e){ const m=String(e?.message||e||'');
   return 'Erreur : '+m }
 async function cloudInit(){
   const C=window.FRUWA_CLOUD; if(!C||!window.supabase) return;
-  CL.sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}); CL.on=true;
+  CL.sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit'}}); CL.on=true;
+  // retour du lien « mot de passe oublié » reçu par e-mail
+  const hp=new URLSearchParams((location.hash||'').replace(/^#/,''));
+  if(hp.get('type')==='recovery'&&hp.get('access_token')){
+    try{ const {data,error}=await CL.sb.auth.setSession({access_token:hp.get('access_token'),refresh_token:hp.get('refresh_token')||''}); if(error) throw error;
+      S.recovery=data.user?.email||'votre compte'; S.session=null; S.authMode='login' }catch(e){ S.recovery=null; setTimeout(()=>toast('Lien expiré ou déjà utilisé. Demandez un nouveau lien.'),500); S.authMode='forgot' }
+    history.replaceState(null,'',location.pathname+'#app'); AP().tab='account'; save(); render(false);
+  } else if(hp.get('error_code')||hp.get('error')){
+    history.replaceState(null,'',location.pathname+'#app'); S.authMode='forgot'; AP().tab='account'; save(); render(false); setTimeout(()=>toast('Lien expiré ou déjà utilisé. Demandez un nouveau lien.'),500) }
   S.seq=Math.max(S.seq||1001,900001);
   if(S.session && !isUuid(S.session)) S.session=null;          // anciens comptes de démonstration
   if(S.staffSession && !isUuid(S.staffSession)) S.staffSession=null;
   S.orders=S.orders.filter(o=>o.rid||o.cloudPending);
   await cloudShopPull();
-  try{ const {data}=await CL.sb.auth.getSession(); if(data.session) await cloudAttach(data.session.user); else { S.session=null; S.staffSession=null } }catch(e){}
+  try{ const {data}=await CL.sb.auth.getSession(); if(data.session && !S.recovery) await cloudAttach(data.session.user); else if(S.recovery){} else { S.session=null; S.staffSession=null } }catch(e){}
   setInterval(()=>{ if(document.visibilityState==='visible'){ cloudShopPull(); cloudPull() } },20000);
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ cloudShopPull(); cloudPull() } });
   save(); render(true);
