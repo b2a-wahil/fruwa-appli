@@ -1026,6 +1026,12 @@ function rateOrder(o,stars,text){
   o.review={stars,text:String(text??o.review?.text??'').trim().slice(0,300),at:new Date().toISOString()}; return {ok:true};
 }
 const starsHTML=(o,act='rate')=>`<span class="stars" role="group" aria-label="Note">${[1,2,3,4,5].map(n=>`<button type="button" class="${o.review&&o.review.stars>=n?'on':''}" data-act="${act}" data-id="${esc(o.id)}" data-n="${n}" aria-label="${n} étoile${n>1?'s':''}">★</button>`).join('')}</span>`;
+function reviewBox(o){ const d=(S.rvDraft||{})[o.id];
+  if(o.review && !d) return `<div class="rvbox">${starsHTML(o)}${o.review.text?`<p class="small" style="margin:2px 0 0">« ${esc(o.review.text)} »</p>`:''}<span class="small muted">Avis envoyé ✓ · touchez les étoiles pour le modifier</span></div>`;
+  const st=d?.stars||0, fake={review:st?{stars:st}:null};
+  return `<div class="rvbox" style="display:grid;gap:8px">${starsHTML({...o,review:fake.review})}
+    <textarea id="rvt-${esc(o.id)}" maxlength="300" rows="2" placeholder="Ajouter un commentaire (facultatif)" aria-label="Commentaire" style="width:100%;padding:8px 10px;border-radius:12px;border:1.5px solid var(--line);font:inherit;resize:vertical">${esc(d?.text??o.review?.text??'')}</textarea>
+    <button type="button" class="ap-btn green" data-act="rv-send" data-id="${esc(o.id)}" ${st?'':'disabled'} style="justify-self:start;padding:10px 18px">${st?'Confirmer':'Choisissez une note'}</button></div>` }
 function mailHTML(o){ const d=amountDue(o);
   return `<div class="mail"><div class="mh">FRUWA · Commande ${esc(o.id)} confirmée</div><div class="mb">
     <span class="small muted">À : ${esc(o.email||me()?.email||'')} · Objet : Votre commande FRUWA ${esc(o.id)}</span>
@@ -1310,7 +1316,7 @@ V.compte=()=>{
     ${orders.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Passée sur</th><th>Livraison</th><th>Produits payés</th><th>Statut</th><th>Fruwies</th><th>Mon avis</th><th></th></tr></thead><tbody>
       ${orders.map(o=>{const tx=S.ledger.find(t=>t.key==='earn:'+o.id);return `<tr><td>${esc(o.id)}</td><td>${o.source==='app'?'Application':'Site'}</td><td>${fmtDate(fromIso(o.date))}</td><td class="num">${eur(paidProducts(o))}${o.promo?` <span class="small muted">(code ${esc(o.promo)})</span>`:''}</td><td>${esc(o.status)} · ${o.payment==='Confirmé'?'payée':'paiement à la livraison'}</td>
       <td>${o.status==='Annulée'?'<span class="muted">Aucun</span>':tx?`<span class="plus">+${tx.delta}</span>`:`<span class="muted">${fwFromCents(paidProducts(o))} après livraison</span>`}</td>
-      <td>${o.status==='Livrée'?`${starsHTML(o)}${o.review?`<input type="text" id="rv-${esc(o.id)}" data-act="reviewText" data-id="${esc(o.id)}" value="${esc(o.review.text)}" placeholder="Un commentaire ? (facultatif)" maxlength="300" style="display:block;margin-top:4px;width:200px;padding:6px 8px" aria-label="Commentaire">`:''}`:'<span class="muted small">après livraison</span>'}</td>
+      <td>${o.status==='Livrée'?reviewBox(o):'<span class="muted small">après livraison</span>'}</td>
       <td>${o.items?`<button class="btn ghost sm" data-act="reorder" data-id="${esc(o.id)}">Recommander</button>`:''}</td></tr>`}).join('')}
     </tbody></table></div>`:'<p class="muted">Aucune commande.</p>'}
     <div class="panel" style="border-color:var(--danger-soft)">
@@ -1910,9 +1916,9 @@ AV.orders=()=>{ const a=me(); if(!a) return `<p class="muted">Connectez-vous pou
   <div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(o.id)}</b><span class="small muted">${o.source==='app'?'via l\'application':'via le site'}</span></div><span>Livraison ${fmtDate(fromIso(o.date))}</span>
     ${o.status==='Annulée'?'<p class="msg ko">Commande annulée</p>':`<ol class="ap-timeline">${STATUSES.map((s,i)=>`<li class="${i<idx||(i===idx&&s==='Livrée')?'done':i===idx?'now':''}"><span><b>${s==='En attente'?'Commande reçue':s}</b>${s==='Livrée'&&o.payment==='Confirmé'?'<br><small class="muted">Payée · Fruwies crédités</small>':''}</span></li>`).join('')}</ol>`}
     <span class="small muted">Le statut est mis à jour par FRUWA depuis l'administration.</span>
-    ${o.status==='Livrée'?`<span class="small"><b>Votre avis</b></span>${starsHTML(o)}`:''}
+    ${o.status==='Livrée'?`<span class="small"><b>Votre avis</b></span>${reviewBox(o)}`:''}
     ${o.items?`<button class="ap-btn ghost" data-act="reorder" data-id="${esc(o.id)}">Recommander la même chose</button>`:''}</div>
-  ${os.slice(1).map(x=>`<div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(x.id)}</b><span>${esc(x.status)}</span></div><span class="small muted">${fmtDate(fromIso(x.date))} · ${eur(paidProducts(x))}</span>${x.status==='Livrée'?starsHTML(x):''}${x.items?`<button class="link small" data-act="reorder" data-id="${esc(x.id)}" style="justify-self:start">Recommander</button>`:''}</div>`).join('')}`};
+  ${os.slice(1).map(x=>`<div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(x.id)}</b><span>${esc(x.status)}</span></div><span class="small muted">${fmtDate(fromIso(x.date))} · ${eur(paidProducts(x))}</span>${x.status==='Livrée'?reviewBox(x):''}${x.items?`<button class="link small" data-act="reorder" data-id="${esc(x.id)}" style="justify-self:start">Recommander</button>`:''}</div>`).join('')}`};
 AV.fruwies=()=>{ const a=me(); if(!a) return `<p class="muted">Connectez-vous pour voir vos Fruwies.</p><button class="ap-btn green" data-act="a-tab" data-id="account">Se connecter</button>`;
   const b=balance(a.id), pct=b<0?0:b%100, hist=S.ledger.filter(t=>t.acc===a.id).slice().reverse();
   return `<h2 style="font-size:1.6rem">FRUWIES</h2>
@@ -2073,7 +2079,13 @@ document.addEventListener('click',async e=>{
     case 'delAccount': if(S.confirmDel!=='account'){ S.confirmDel='account'; break } S.confirmDel=null; { const r=deleteAccount(S.session); if(!result(r,'Votre compte a été supprimé.')) break; if(route.cur==='app') A.tab='home'; break }
     case 'cancelDel': S.confirmDel=null; break;
     case 'reorder': { const r=reorder(o); if(!r.ok){ toast(r.err); return } toast(r.n?`${r.n} produit${r.n>1?'s':''} ajouté${r.n>1?'s':''} au panier${r.skip.length?` · indisponible : ${r.skip.join(', ')}`:''}`:`Ces produits ne sont plus disponibles : ${r.skip.join(', ')}`); if(route.cur==='app'){ if(r.n) A.tab='cart'; break } if(r.n){ save(); location.hash='#panier'; return } break }
-    case 'rate': { const ro=S.orders.find(x=>x.id===id); if(result(rateOrder(ro,a.dataset.n),'Merci pour votre avis !')) S.focusId=null; break }
+    case 'rate': { const ro=S.orders.find(x=>x.id===id); if(!ro||ro.status!=='Livrée'){ toast('Vous pourrez donner votre avis après la livraison.'); return }
+      const tv=document.getElementById('rvt-'+id); S.rvDraft=S.rvDraft||{}; S.rvDraft[id]={stars:+a.dataset.n,text:tv?tv.value:(ro.review?.text||'')}; render(true); return }
+    case 'rv-send': { const ro=S.orders.find(x=>x.id===id), dr=(S.rvDraft||{})[id]; if(!ro||!dr) return; const tv=document.getElementById('rvt-'+id);
+      const r=rateOrder(ro,dr.stars,tv?tv.value:dr.text); if(!r.ok){ toast(r.err); return }
+      if(typeof CL!=='undefined'&&CL.on){ a.disabled=true; const {error}=await CL.sb.from('reviews').upsert({order_id:ro.rid,user_id:CL.user.id,stars:ro.review.stars,text:ro.review.text}); a.disabled=false;
+        if(error){ toast('Avis non envoyé. Vérifiez la connexion et réessayez.'); return } pushCall({action:'review',order_id:ro.rid}) }
+      delete S.rvDraft[id]; save(); render(true); toast('Merci pour votre avis !'); return }
     case 'print': window.print(); return;
     case 'copyAchats': { const {rows,baskets}=purchaseList(S.adDay); copy(`Commande FRUWA pour ${fmtDate(fromIso(S.adDay))} :\n`+rows.map(it=>`- ${it.name} : ${qtyTxt(it)}`).join('\n')+(baskets.length?'\n'+baskets.map(x=>`- ${x.q} × ${bName(x.b)}`).join('\n'):''),'Liste d\'achats copiée'); return }
     case 'copyTournee': { const os=S.orders.filter(x=>x.date===S.adDay&&x.status!=='Annulée').sort((a,b)=>a.city.localeCompare(b.city,'fr')||String(a.address).localeCompare(String(b.address),'fr'));
@@ -2143,7 +2155,7 @@ document.addEventListener('change',async e=>{
     case 'pfeat': p.featured=a.checked; return prodWrite(a.checked?`${p.name} mis en avant sur l'accueil`:`${p.name} n'est plus mis en avant`);
     case 'adDay': S.adDay=a.value; break;
     case 'adMonth': S.adMonth=a.value; break;
-    case 'reviewText': { const ro=S.orders.find(x=>x.id===id); if(ro?.review){ ro.review.text=a.value.trim().slice(0,300); toast('Commentaire enregistré') } break }
+    case 'reviewText-old': { const ro=S.orders.find(x=>x.id===id); if(ro?.review){ ro.review.text=a.value.trim().slice(0,300); toast('Commentaire enregistré') } break }
     case 'pbuy': { if(a.value==='') delete S.costs[id]; else S.costs[id]=Math.round(parseFloat(a.value)*100); render(true); if(await saveCosts()) toast('Prix d\'achat enregistré'); save(); return }
     case 'promoActive': { const pr=findPromo(id); pr.active=a.checked; render(true); if(await savePromo(pr)) toast(a.checked?'Code activé':'Code désactivé'); save(); return }
     case 'setOpen': { S.settings.open=a.checked; render(true); if(await saveSettings()) toast(a.checked?'Commandes ouvertes':'Commandes fermées, sur le site et l\'application'); save(); return }
@@ -2458,6 +2470,7 @@ async function cloudPull(){
     try{ const {data:rw}=await CL.sb.rpc('my_referral_rewards'); (rw||[]).forEach(x=>{
       const t=addTx({acc:CL.user.id,type:T.REF,delta:FW.REF_REWARD,order:null,reason:`Première commande de ${x.name||'votre filleul'} livrée et payée`,key:'ref:'+x.filleul});
       if(t) notify(CL.user.id,`Merci ! Votre filleul ${x.name||''} a reçu sa première commande : vous gagnez ${nfw(FW.REF_REWARD)}.`) }) }catch(e){}
+    try{ const {data:rv}=await CL.sb.from('reviews').select('*'); (rv||[]).forEach(x=>{ const o=S.orders.find(y=>y.rid===x.order_id); if(o) o.review={stars:x.stars,text:x.text||'',at:x.updated_at||x.created_at} }) }catch(e){}
     CL.ok=true; save(); softRender();
   }catch(e){ CL.ok=false }
   finally{ CL.busy=false }
