@@ -13,6 +13,32 @@
 <link rel="icon" type="image/png" href="icones/fruwa-icone-192.png">
 <script src="supabase.js"></script>
 <script>window.FRUWA_CLOUD={url:'https://mecbtfctxyqmcxxaggug.supabase.co',key:'sb_publishable_rtFjZVPoRTSjIsJ8WEy5og_vKkQaZA8'};</script>
+<style>
+#splash{position:fixed;inset:0;z-index:99999;background:#23663C;display:grid;place-items:center;align-content:center;gap:10px;font-family:system-ui,-apple-system,sans-serif;transition:opacity .4s ease,transform .45s ease}
+#splash.out{opacity:0;transform:scale(1.08);pointer-events:none}
+#splash svg{width:150px;height:150px;overflow:visible}
+#splash .fr{transform-origin:256px 300px;animation:spOr .7s cubic-bezier(.2,1.5,.4,1) both}
+#splash .lf{transform-origin:262px 120px;animation:spLf .5s .45s ease-out both}
+#splash .sh{animation:spSh .8s .3s ease-out both}
+#splash h1{margin:0;font-size:46px;font-weight:900;letter-spacing:1px;color:#fff;animation:spUp .5s .55s ease-out both}
+#splash h1 span{color:#F7941D}
+#splash p{margin:0;color:#CFE3D4;font-size:16px;font-weight:600;animation:spUp .5s .8s ease-out both}
+@keyframes spOr{0%{transform:translateY(-260px) scale(.6);opacity:0}60%{opacity:1}100%{transform:none}}
+@keyframes spLf{0%{transform:rotate(-70deg) scale(0)}100%{transform:none}}
+@keyframes spSh{0%{opacity:0;transform:translateX(-60px)}100%{opacity:.3}}
+@keyframes spUp{0%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#splash *{animation-duration:.01s!important;animation-delay:0s!important}}
+</style>
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 512 512"><defs><radialGradient id="spg" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#FFB347"/><stop offset=".55" stop-color="#F7941D"/><stop offset="1" stop-color="#E0700F"/></radialGradient></defs>
+<g class="fr"><circle cx="256" cy="282" r="150" fill="url(#spg)"/><ellipse class="sh" cx="200" cy="222" rx="38" ry="26" fill="#fff" transform="rotate(-30 200 222)"/><path d="M256 134 q-4 -22 4 -40" stroke="#6B4423" stroke-width="12" stroke-linecap="round" fill="none"/>
+<g class="lf"><path d="M262 120 C300 70 360 72 384 92 C356 130 304 140 262 120Z" fill="#4CAF5E"/><path d="M266 118 C300 100 336 92 372 94" stroke="#2E7D3E" stroke-width="5" fill="none" stroke-linecap="round"/></g></g></svg>
+<h1>FRU<span>WA</span></h1><p>La fraîcheur chez vous.</p></div>
+<script>(function(){var s=document.getElementById('splash'),t0=Date.now(),gone=false;
+function out(){ if(gone) return; gone=true; s.classList.add('out'); setTimeout(function(){ s.remove() },450) }
+s.addEventListener('click',out);
+var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+addEventListener('load',function(){ setTimeout(out,Math.max(0,(rm?400:1700)-(Date.now()-t0))) });
+setTimeout(out,4000);})();</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2199,7 +2225,7 @@ document.addEventListener('submit',async e=>{
     if(S.staff.some(x=>x.email===email)) return fail('Ce membre existe déjà.'); if(f.elements.pw.value.length<8) return fail('Mot de passe : 8 caractères minimum.');
     S.staff.push({id:'s'+Date.now().toString(36),name:F('name'),email,role:F('role'),pw:await hashPw(f.elements.pw.value)}); toast(`${F('name')} ajouté à l'équipe`); save(); render(true); return }
   if(form==='staffPw'){ const m=S.staff.find(x=>x.id===F('who')); if(f.elements.pw.value.length<8) return fail('Mot de passe : 8 caractères minimum.'); m.pw=await hashPw(f.elements.pw.value); toast(`Mot de passe de ${m.name} modifié`); save(); render(true); return }
-  if(form==='adjust'){ const r=adminAdjust(F('acc'),F('n'),F('r')); if(!r.ok) return fail(r.err); S.adminAcc=F('acc'); save(); render(true); toast('Correction enregistrée'); return }
+  if(form==='adjust'){ const r=(typeof CL!=='undefined'&&CL.on)?await cloudAdjust(F('acc'),F('n'),F('r')):adminAdjust(F('acc'),F('n'),F('r')); if(!r.ok) return fail(r.err); S.adminAcc=F('acc'); save(); render(true); toast('Correction enregistrée'); return }
   if(form==='settings'){
     const cents=n=>Math.round(parseFloat(String(F(n)).replace(',','.'))*100);
     const s={...S.settings,minOrder:cents('minOrder'),freeFrom:cents('freeFrom'),cutoff:parseInt(F('cutoff')),capacity:parseInt(F('capacity')),
@@ -2309,6 +2335,18 @@ async function pushBroadcast(title,body){
   if(error||!data) return {ok:false,err:'Envoi impossible pour l\'instant. Réessayez.'};
   if(data.error) return {ok:false,err:data.error};
   return {ok:true,msg:data.sent?`Notification envoyée à ${data.sent} téléphone${data.sent>1?'s':''}`:'Aucun téléphone n\'a encore activé les notifications.'} }
+async function cloudAdjust(accId,delta,reason){
+  delta=Math.trunc(+delta); reason=(reason||'').trim();
+  if(!delta) return {ok:false,err:'Indiquez un nombre de Fruwies différent de 0.'};
+  if(!reason) return {ok:false,err:'Le motif est obligatoire.'};
+  if(CL.role!=='admin') return {ok:false,err:'Réservé à l\'administrateur.'};
+  if(!isUuid(accId)) return {ok:false,err:'Ce client n\'a pas de compte en ligne.'};
+  await cloudPull();
+  if(delta<0 && balance(accId)+delta<0) return {ok:false,err:'Retrait impossible : le solde deviendrait négatif.'};
+  const {data,error}=await CL.sb.from('fw_adjust').insert({user_id:accId,delta,reason}).select('id').single();
+  if(error) return {ok:false,err:cloudErr(error)};
+  addTx({acc:accId,type:T.ADMIN,delta,reason,by:ADMIN_NAME,key:'adj:'+data.id}); return {ok:true};
+}
 async function cloudShopPush(path){
   if(CL.role!=='admin'){ toast('Modification refusée : réservée à l\'administrateur.'); cloudShopPull(true); return false }
   try{
@@ -2389,16 +2427,24 @@ async function cloudPull(){
     const merged=remote.map(o=>{ const l=local[o.rid]; return (l && CL.role && CL.sent[o.rid]!==JSON.stringify(l) && CL.sent[o.rid]!==undefined)?l:o });
     merged.forEach(o=>{ if(!(local[o.rid] && merged.includes(local[o.rid]))) CL.sent[o.rid]=JSON.stringify(o) });
     S.orders=merged.concat(S.orders.filter(o=>o.cloudPending));
-    if(CL.role){ try{ const pr=(await CL.sb.from('profiles').select('id,name,phone')).data||[];
-      pr.forEach(x=>{ let a=acct(x.id); if(!a){ a={id:x.id,name:x.name||'Client',email:'',phone:x.phone||'',pw:null,code:null,referredBy:null,welcomeUsed:false,addresses:[],created:''}; S.accounts.push(a) } else if(x.id!==CL.user.id){ a.name=x.name||a.name; a.phone=x.phone||a.phone } }) }catch(e){} }
+    if(CL.role){ try{ const pr=(await CL.sb.from('profiles').select('id,name,phone,data')).data||[];
+      pr.forEach(x=>{ let a=acct(x.id); if(!a){ a={id:x.id,name:x.name||'Client',email:'',phone:x.phone||'',pw:null,code:null,referredBy:null,welcomeUsed:false,addresses:[],created:''}; S.accounts.push(a) } else if(x.id!==CL.user.id){ a.name=x.name||a.name; a.phone=x.phone||a.phone } if(x.id!==CL.user.id) a.referredBy=isUuid(x.data?.referredBy)&&x.data.referredBy!==x.id?x.data.referredBy:null }) }catch(e){} }
     S.orders.forEach(o=>{ const a=acct(o.acc); if(a&&!a.email&&o.email) a.email=o.email });
     // Fruwies du client recalculés depuis ses commandes en ligne (même sur un nouveau téléphone)
-    const mine=S.orders.filter(o=>o.acc===CL.user.id&&o.rid).sort((x,y)=>x.rid-y.rid), meA=acct(CL.user.id);
+    // client : ses commandes ; équipe : toutes (pour voir le vrai solde de chaque client)
+    const mine=S.orders.filter(o=>o.rid&&(CL.role||o.acc===CL.user.id)).sort((x,y)=>x.rid-y.rid), meA=acct(CL.user.id);
     mine.forEach(o=>{
       if(o.fwUse) addTx({acc:o.acc,type:T.USE,delta:-o.fwUse,order:o.id,reason:`Réduction de ${eur(o.fwDisc)} sur la commande ${o.id}`,key:'use:'+o.id});
       if(o.status==='Annulée'&&o.fwUse) addTx({acc:o.acc,type:T.CANCEL,delta:o.fwUse,order:o.id,reason:`Fruwies rendus : commande ${o.id} annulée avant livraison`,key:'cancel:'+o.id});
-      settle(o) });
-    if(meA) meA.welcomeUsed=mine.some(o=>o.welcome&&o.status!=='Annulée');
+      settle(o);
+      if(o.refunded>0 && S.ledger.some(t=>t.key==='earn:'+o.id)){
+        const target=fwFromCents(paidProducts(o)-o.refunded), current=S.ledger.filter(t=>t.acc===o.acc&&t.order===o.id&&(t.type===T.EARN||t.type===T.REFUND)).reduce((s,t)=>s+t.delta,0);
+        if(target!==current) addTx({acc:o.acc,type:T.REFUND,delta:target-current,order:o.id,reason:`Remboursement de ${eur(o.refunded)} sur la commande ${o.id}`,key:`refund:${o.id}:${o.refunded}`}) } });
+    [...new Set(mine.map(o=>o.acc))].concat(meA?[meA.id]:[]).forEach(id=>{ const x=acct(id); if(x) x.welcomeUsed=mine.some(o=>o.acc===id&&o.welcome&&o.status!=='Annulée') });
+    // ajouts et retraits de Fruwies faits par FRUWA
+    try{ const {data:aj}=await CL.sb.from('fw_adjust').select('*').order('id'); (aj||[]).forEach(x=>{
+      const t=addTx({acc:x.user_id,type:T.ADMIN,delta:x.delta,reason:x.reason,by:ADMIN_NAME,key:'adj:'+x.id});
+      if(t&&x.user_id===CL.user.id&&!CL.role) notify(x.user_id, x.delta>0?`FRUWA vous a ajouté ${nfw(x.delta)} (${x.reason}).`:`Correction de votre solde : ${nfw(x.delta)} (${x.reason}).`) }) }catch(e){}
     try{ const {data:rw}=await CL.sb.rpc('my_referral_rewards'); (rw||[]).forEach(x=>{
       const t=addTx({acc:CL.user.id,type:T.REF,delta:FW.REF_REWARD,order:null,reason:`Première commande de ${x.name||'votre filleul'} livrée et payée`,key:'ref:'+x.filleul});
       if(t) notify(CL.user.id,`Merci ! Votre filleul ${x.name||''} a reçu sa première commande : vous gagnez ${nfw(FW.REF_REWARD)}.`) }) }catch(e){}
