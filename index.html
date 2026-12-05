@@ -240,8 +240,8 @@ legend{font-family:var(--display);font-weight:600;font-size:1.15rem;margin-botto
 .fw::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--orange);box-shadow:inset -3px -3px 0 rgba(0,0,0,.12)}
 .fwcard{background:var(--green);color:var(--green-ink);border-radius:20px;padding:22px;display:grid;gap:12px}
 .fwcard .big{font-family:var(--display);font-weight:800;font-size:clamp(2.2rem,8vw,3.2rem);line-height:1}
-.fwcard .gauge{height:12px;background:rgba(255,255,255,.25);border-radius:99px;overflow:hidden}
-.fwcard .gauge i{display:block;height:100%;background:var(--orange);border-radius:99px}
+.fwcard .gauge{height:12px;background:rgba(233,130,45,.28);border-radius:99px;overflow:hidden}
+.fwcard .gauge i{display:block;height:100%;min-width:12px;background:linear-gradient(90deg,#F7A14A,#E9822D)!important;border-radius:99px}
 .fwcard .stats{display:flex;gap:22px;flex-wrap:wrap;font-size:.92rem}
 .fwcard .stats b{display:block;font-family:var(--display);font-size:1.3rem}
 .fwcard .btn.go{justify-self:start}
@@ -558,6 +558,10 @@ body.night:not(.appmode) .card .art,body.night:not(.appmode) .steps li{backgroun
 body.night:not(.appmode) .tabs a,body.night:not(.appmode) .tabs button,body.night:not(.appmode) .themebtn{background:#17251D;color:#F4EFE6;border-color:#22352A}
 body.night:not(.appmode) .tabs a[aria-current="page"],body.night:not(.appmode) .tabs button[aria-pressed="true"]{background:#E9822D;border-color:#E9822D;color:#fff}
 body.night .screen .link{color:#8FD18A}
+body.night .screen .msg.ok{background:#1D3526;color:#CDEBD3;border-color:#2C4434}
+body.night .screen .msg.ko{background:#3A1C18;color:#FFB3A8}
+body.night .screen .msg.info{background:#17251D;color:#E3E9E4}
+body.night .screen .err,body.night .screen [data-err]{color:#FF9C8F}
 body.night .screen .ap-chipsel input:checked + span{color:#F4EFE6;border-color:#4FA864}
 body.night .screen .ap-sheet span.small[style]{color:#8FD18A!important}
 body.night .screen .link.danger{color:#FF8F80}
@@ -1232,10 +1236,18 @@ function authForms(prefix){
       ${(typeof CL!=='undefined'&&CL.on)?'<p class="small muted">Pas encore de compte ? Touchez « Créer un compte ».</p>':'<p class="small muted">Comptes de démonstration : <b>client.a@exemple.fr</b> ou <b>client.b@exemple.fr</b>, mot de passe <b>demo1234</b>.</p>'}
     </form>`
   :mode==='forgot'?(CLON()?`<form class="panel" data-form="forgot" novalidate>
-      ${S.resetSent?`<p class="msg ok">E-mail envoyé à <b>${esc(S.resetSent)}</b>. Ouvrez le lien qu'il contient pour choisir un nouveau mot de passe. Pensez à regarder dans les courriers indésirables.</p>`:'<p>Entrez votre e-mail : vous recevrez un lien pour choisir un nouveau mot de passe.</p>'}
-      <label class="f" for="${prefix}f-email">E-mail<input type="email" id="${prefix}f-email" name="email" autocomplete="email" value="${esc(S.resetSent||'')}"></label>
+      ${S.resetSent?`<p class="msg ok">Code envoyé à <b>${esc(S.resetSent)}</b>. Regardez aussi dans les courriers indésirables.</p>
+      <input type="hidden" name="email" value="${esc(S.resetSent)}">
+      <label class="f" for="${prefix}f-code">Code reçu par e-mail<input type="text" id="${prefix}f-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+      <label class="f" for="${prefix}f-pw">Nouveau mot de passe (8 caractères minimum)<input type="password" id="${prefix}f-pw" name="pw" autocomplete="new-password"></label>
+      <label class="f" for="${prefix}f-pw2">Confirmez le mot de passe<input type="password" id="${prefix}f-pw2" name="pw2" autocomplete="new-password"></label>
       <div class="err" data-err aria-live="polite"></div>
-      <button class="btn green" type="submit">${S.resetSent?'Renvoyer le lien':'Recevoir le lien'}</button>
+      <button class="btn green" type="submit">Changer mon mot de passe</button>
+      <button class="link small" type="button" data-act="resetAgain" style="justify-self:start">Renvoyer un code ou changer d'e-mail</button>`
+      :`<p>Entrez votre e-mail : vous recevrez un code pour choisir un nouveau mot de passe.</p>
+      <label class="f" for="${prefix}f-email">E-mail<input type="email" id="${prefix}f-email" name="email" autocomplete="email"></label>
+      <div class="err" data-err aria-live="polite"></div>
+      <button class="btn green" type="submit">Recevoir le code</button>`}
       <button class="link small" type="button" data-act="authMode" data-id="login" style="justify-self:start">‹ Retour à la connexion</button>
     </form>`:`<form class="panel" data-form="forgot" novalidate>
       <p>Entrez votre e-mail : sur le vrai site, vous recevrez un lien pour choisir un nouveau mot de passe.</p>
@@ -2136,6 +2148,7 @@ document.addEventListener('click',async e=>{
       S.staff=S.staff.filter(x=>x.id!==id); toast(`${m.name} retiré de l'équipe`); break }
     /* application */
     case 'push-on': { const b=a; b.disabled=true; const r=await pushEnable(); b.disabled=false; toast(r.ok?'Notifications activées ✓':r.err); render(true); return }
+    case 'resetAgain': S.resetSent=null; render(true); return;
     case 'a-tab': A.tab=id; A.sheet=null; if(id==='checkout'&&!S.session){ /* formulaire de connexion affiché */ } render(false); save(); return;
     case 'a-cat': A.cat=id; A.sub=''; A.tab='shop'; break;
     case 'a-theme': S.theme=id; applyTheme(); break;
@@ -2217,9 +2230,15 @@ document.addEventListener('submit',async e=>{
   }
   if(form==='login'){ const r=await login({email:F('email'),pw:f.elements.pw.value}); if(!r.ok) return fail(r.err); toast('Bienvenue !'); save(); render(false); return }
   if(form==='signup'){ const r=await signup({name:F('name'),email:F('email'),phone:F('phone'),pw:f.elements.pw.value,code:F('code')}); if(!r.ok) return fail(r.err); S.authMode='login'; toast('Compte créé, avec votre compte FRUWIES'); save(); render(false); return }
+  if(form==='forgot' && CLON() && S.resetSent){ const code=F('code').replace(/\s/g,''), pw=f.elements.pw.value, pw2=f.elements.pw2.value;
+    if(!/^\d{6,10}$/.test(code)) return fail('Entrez le code à chiffres reçu par e-mail.');
+    if(pw.length<8) return fail('Le mot de passe doit faire au moins 8 caractères.'); if(pw!==pw2) return fail('Les deux mots de passe ne sont pas identiques.');
+    const v=await CL.sb.auth.verifyOtp({email:S.resetSent,token:code,type:'recovery'}); if(v.error) return fail(/expired|invalid/i.test(v.error.message)?'Code incorrect ou expiré. Vérifiez-le ou demandez un nouveau code.':cloudErr(v.error));
+    const u=await CL.sb.auth.updateUser({password:pw}); if(u.error) return fail(cloudErr(u.error));
+    S.recovery=null; S.resetSent=null; S.authMode='login'; await cloudAttach(u.data.user); save(); render(false); toast('Mot de passe modifié. Vous êtes connecté.'); return }
   if(form==='forgot' && CLON()){ const em=F('email').toLowerCase(); if(!/^\S+@\S+\.\S+$/.test(em)) return fail('Indiquez un e-mail valide.');
     const {error}=await CL.sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname}); if(error) return fail(cloudErr(error));
-    S.resetSent=em; save(); render(true); toast('E-mail envoyé'); return }
+    S.resetSent=em; save(); render(true); toast('Code envoyé par e-mail'); return }
   if(form==='newpw'){ const pw=f.elements.pw.value, pw2=f.elements.pw2.value; if(pw.length<8) return fail('Le mot de passe doit faire au moins 8 caractères.'); if(pw!==pw2) return fail('Les deux mots de passe ne sont pas identiques.');
     const {data,error}=await CL.sb.auth.updateUser({password:pw}); if(error) return fail(cloudErr(error));
     S.recovery=null; S.resetSent=null; S.authMode='login'; await cloudAttach(data.user); save(); render(false); toast('Mot de passe modifié. Vous êtes connecté.'); return }
