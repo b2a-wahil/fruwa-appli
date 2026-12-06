@@ -22,8 +22,7 @@
 #splash .sh{animation:spSh .8s .3s ease-out both}
 #splash h1{margin:0;font-size:46px;font-weight:900;letter-spacing:1px;color:#fff;animation:spUp .5s .55s ease-out both}
 #splash h1 span{color:#F7941D}
-#splash .bw{margin-top:18px;color:#FFE3C4;font-size:15px;font-weight:500;letter-spacing:.5px;animation:spUp .5s 1s ease-out both}
-#splash .bw b{font-weight:800}
+#splash .bw{font-size:16px;font-weight:700;color:#FFE3C4;margin-left:8px;letter-spacing:.3px}#splash .bw i{font-weight:500}
 #splash p{margin:0;color:#CFE3D4;font-size:16px;font-weight:600;animation:spUp .5s .8s ease-out both}
 @keyframes spOr{0%{transform:translateY(-260px) scale(.6);opacity:0}60%{opacity:1}100%{transform:none}}
 @keyframes spLf{0%{transform:rotate(-70deg) scale(0)}100%{transform:none}}
@@ -34,7 +33,7 @@
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 512 512"><defs><radialGradient id="spg" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#FFB347"/><stop offset=".55" stop-color="#F7941D"/><stop offset="1" stop-color="#E0700F"/></radialGradient></defs>
 <g class="fr"><circle cx="256" cy="282" r="150" fill="url(#spg)"/><ellipse class="sh" cx="200" cy="222" rx="38" ry="26" fill="#fff" transform="rotate(-30 200 222)"/><path d="M256 134 q-4 -22 4 -40" stroke="#6B4423" stroke-width="12" stroke-linecap="round" fill="none"/>
 <g class="lf"><path d="M262 120 C300 70 360 72 384 92 C356 130 304 140 262 120Z" fill="#4CAF5E"/><path d="M266 118 C300 100 336 92 372 94" stroke="#2E7D3E" stroke-width="5" fill="none" stroke-linecap="round"/></g></g></svg>
-<h1>FRU<span>WA</span></h1><p>La fraîcheur chez vous.</p><p class="bw"><i>by</i> <b>BW</b></p></div>
+<h1>FRU<span>WA</span><small class="bw"><i>by</i> BW</small></h1><p>La fraîcheur chez vous.</p></div>
 <script>(function(){var s=document.getElementById('splash'),t0=Date.now(),gone=false;
 function out(){ if(gone) return; gone=true; s.classList.add('out'); setTimeout(function(){ s.remove() },450) }
 s.addEventListener('click',out);
@@ -328,6 +327,7 @@ body.appmode .toast{bottom:24px}
   .screen{border-radius:0;border-top:1px solid var(--line)}.ap-status{display:none}}
 .ap-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .ap-logo{font-family:var(--display);font-weight:800;font-size:1.5rem;letter-spacing:-.03em;color:var(--green)}
+.ap-logo .bw{font-size:.34em;font-weight:700;color:var(--muted);margin-left:.4em;letter-spacing:.02em;vertical-align:baseline;white-space:nowrap}.ap-logo .bw i{font-weight:500}
 .ap-logo span{color:var(--orange)}
 .ap-banner{background:var(--green);color:var(--green-ink);border-radius:16px;padding:12px 14px;font-size:.9rem}
 .ap-banner.closed{background:var(--danger)}
@@ -1881,7 +1881,7 @@ const aicon=(n,s=24)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-
 const AP=()=>S.app||(S.app={tab:'home',cat:'fruits',sub:'',q:'',sheet:null,pick:500});
 const AV={};
 AV.home=()=>{ const a=me(), d=deliveryDates()[0], fav=a&&S.fav[a.id];
-  return `<div class="ap-awning" aria-hidden="true"></div><div class="ap-top"><div><div class="ap-logo">FRU<span>WA</span></div><div class="ap-hand">${a?'Bonjour '+esc(a.name.split(' ')[0])+' !':'La fraîcheur chez vous.'}</div></div></div>
+  return `<div class="ap-awning" aria-hidden="true"></div><div class="ap-top"><div><div class="ap-logo">FRU<span>WA</span><small class="bw"><i>by</i> BW</small></div><div class="ap-hand">${a?'Bonjour '+esc(a.name.split(' ')[0])+' !':'La fraîcheur chez vous.'}</div></div></div>
   <div class="ap-banner ${S.settings.open?'':'closed'}">${S.settings.open?`Commandez avant <b>${CUTOFF_H}h</b><br>Livré ${fmtDate(d)}`:'Commandes fermées pour le moment.'}</div>
   <button class="ap-search" data-act="a-tab" data-id="shop">${aicon('search',18)} Rechercher un fruit ou un légume</button>
   <div class="ap-tiles">${activeCats().map(c=>{const p=visibleProducts().find(x=>x.cat===c.id);return `<button class="ap-tile" data-act="a-cat" data-id="${c.id}">${p?shape(p,48):''}${esc(c.name)}</button>`}).join('')}<button class="ap-tile" data-act="a-tab" data-id="fruwies"><svg viewBox="0 0 100 100" width="34" height="34" aria-hidden="true"><circle cx="50" cy="54" r="30" fill="var(--orange)"/><path d="M50 24c4-9 12-12 19-11-2 8-9 13-19 11z" fill="#3E8E41"/></svg>Fruwies</button></div>
@@ -1954,20 +1954,19 @@ AV.fruwies=()=>{ const a=me(); if(!a) return `<p class="muted">Connectez-vous po
   <div class="ap-sec"><h3>Historique</h3></div>
   <div class="ap-list">${hist.map(t=>`<div style="cursor:default"><span class="small">${esc(t.type)}${t.order?' · '+esc(t.order):''}</span><span class="${t.delta>=0?'plus':'minus'} num">${t.delta>=0?'+':''}${t.delta}</span></div>`).join('')||'<div style="cursor:default"><span class="muted small">Aucune opération</span></div>'}</div>
   <div class="ap-sec"><h3>Parrainage</h3></div><span class="code" style="text-align:center">${esc(a.code)}</span><button class="ap-btn green" data-act="copyCode">Copier mon code</button>`};
-const sigBW=`<p style="align-self:center;margin:14px 0 4px;color:var(--muted);font-size:.85rem;letter-spacing:.3px"><i>by</i> <b>BW</b></p>`;
 const proLink=`<button class="link small" data-act="a-tab" data-id="pro" style="align-self:center;color:var(--muted);margin-top:8px">Espace pro (équipe FRUWA)</button>`;
 /* Écran d'accueil obligatoire : sans compte, on ne peut pas entrer dans l'application */
 AV.gate=()=>`<div style="text-align:center;display:grid;gap:6px;padding-top:18px">
-    <div class="ap-logo" style="font-size:2.4rem">FRU<span>WA</span></div>
+    <div class="ap-logo" style="font-size:2.4rem">FRU<span>WA</span><small class="bw"><i>by</i> BW</small></div>
     <p class="muted">La fraîcheur chez vous.</p>
     <div style="display:flex;justify-content:center;gap:6px;margin-block:6px">${['tomate','orange','banane','salade'].map(prod).filter(Boolean).map(p=>`<span style="width:52px;height:52px;border-radius:14px;background:var(--soft);display:grid;place-items:center">${shape(p,38)}</span>`).join('')}</div>
     <p style="font-weight:600">Connectez-vous ou créez votre compte pour commander vos fruits et légumes.</p>
   </div>
   ${authForms('ap-')}
   <p class="small muted" style="text-align:center">Votre compte vous permet de suivre vos livraisons et de gagner des Fruwies. Il fonctionne aussi sur le site.</p>
-  ${proLink}${sigBW}`;
+  ${proLink}`;
 const themeBox=()=>{ const m=S.theme||'auto'; return `<div style="display:grid;gap:6px"><b class="small">Apparence</b><div class="ap-seg three" role="group" aria-label="Apparence">${[['auto','Auto'],['day','Jour'],['night','Nuit']].map(([k,l])=>`<button data-act="a-theme" data-id="${k}" aria-pressed="${m===k}">${l}</button>`).join('')}</div><span class="small muted">Auto suit le réglage clair / sombre du téléphone.</span></div>` };
-AV.account=()=>{ const a=me(); if(!a) return `<h2 style="font-size:1.6rem">Mon compte</h2>${authForms('ap-')}${themeBox()}${proLink}${sigBW}`;
+AV.account=()=>{ const a=me(); if(!a) return `<h2 style="font-size:1.6rem">Mon compte</h2>${authForms('ap-')}${themeBox()}${proLink}`;
   const notifs=S.notifs.filter(n=>n.acc===a.id).slice(-3).reverse();
   return `<div style="display:flex;gap:14px;align-items:center"><div style="width:56px;height:56px;border-radius:50%;background:var(--green);color:var(--green-ink);display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:1.2rem">${esc(a.name.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase())}</div><div><h2 style="font-size:1.3rem">${esc(a.name)}</h2><span class="muted small">${esc(a.email)}</span></div></div>
   ${pushCard()}
@@ -1978,7 +1977,7 @@ AV.account=()=>{ const a=me(); if(!a) return `<h2 style="font-size:1.6rem">Mon c
   <div class="ap-list"><a href="#mentions" style="text-decoration:none;color:inherit">Mentions légales <span>›</span></a><a href="#cgv" style="text-decoration:none;color:inherit">Conditions de vente <span>›</span></a><a href="#confidentialite" style="text-decoration:none;color:inherit">Confidentialité <span>›</span></a></div>
   <button class="link small danger" data-act="delAccount" style="align-self:center">${S.confirmDel==='account'?'Confirmer : supprimer définitivement mon compte':'Supprimer mon compte'}</button>
   ${S.confirmDel==='account'?`<p class="small muted" style="text-align:center">Vos informations seront effacées et vos ${nfw(Math.max(0,balance(a.id)))} perdus.</p><button class="link small" data-act="cancelDel" style="align-self:center">Annuler</button>`:''}
-  ${proLink}${sigBW}`};
+  ${proLink}`};
 AV.pro=()=>{ const m=staffMe();
   if(!m) return `<button class="link small" data-act="a-tab" data-id="account" style="align-self:flex-start">‹ Retour</button>
     <h2 style="font-size:1.6rem">Espace pro</h2><p class="small muted">Réservé à l'équipe FRUWA : livreurs et administration.</p>
