@@ -1,0 +1,10 @@
+{
+  "appId": "fr.fruwa.app",
+  "appName": "FRUWA",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#246438",
+    "scheme": "FRUWA"
+  }
+}

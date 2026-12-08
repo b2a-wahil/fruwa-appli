@@ -2479,7 +2479,8 @@ const pushOK=()=>'serviceWorker' in navigator && 'PushManager' in window && 'Not
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function pushCall(body){ if(!CL.on||!CL.user) return Promise.resolve(null); return CL.sb.functions.invoke('dynamic-task',{body}).then(r=>r.data).catch(()=>null) }
 const pushActive=()=>!!(CL.user && pushOK() && Notification.permission==='granted' && S.pushOn===CL.user.id);
-function pushCard(){ if(typeof CL==='undefined'||!CL.on) return '';
+const isNative=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+function pushCard(){ if(typeof CL==='undefined'||!CL.on||isNative()) return '';
   if(pushActive()) return `<div class="ap-card" style="display:flex;justify-content:space-between;align-items:center"><span><b>Notifications</b><br><span class="small muted">Activées sur ce téléphone</span></span><span style="font-weight:700;color:var(--green)">✓</span></div>`;
   return `<div class="ap-card" style="display:grid;gap:8px"><b>Notifications</b><span class="small muted">${CL.role?'Recevez une alerte à chaque nouvelle commande.':'Soyez prévenu quand votre commande est préparée, en route et livrée, et recevez les nouvelles de FRUWA.'}</span><button class="ap-btn green" data-act="push-on">Activer les notifications</button></div>` }
 async function pushEnable(){
@@ -2649,6 +2650,7 @@ function cloudPushDirty(){
 
 /* À chaque ouverture, l'appli repart de l'accueil (le panier est gardé) ; idem après 15 min en arrière-plan */
 (function(){ try{ const A=AP(); A.tab='home'; A.sheet=null; A.push=null }catch(e){} })();
+if(isNative()&&location.hash&&location.hash!=='#app') history.replaceState(null,'',location.pathname+'#app');
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ hiddenAt=Date.now(); return }
   if(hiddenAt&&Date.now()-hiddenAt>15*60*1000&&route.cur==='app'){ const A=AP(); A.tab='home'; A.sheet=null; A.push=null; render(false) } hiddenAt=0 });
