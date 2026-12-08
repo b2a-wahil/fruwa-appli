@@ -2059,11 +2059,13 @@ function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me()
       <div class="demo-note">Version d’essai · prix d’exemple · commandes envoyées à FRUWA</div><div class="ap-view" id="apView">${gate?AV.gate():AV[A.tab]()}</div>
       <nav ${gate?'hidden':''} class="ap-tabbar" aria-label="Navigation de l'application">${tabs.map(([k,l,i])=>`<button data-act="a-tab" data-id="${k}" ${A.tab===k||(k==='cart'&&A.tab==='checkout')||(k==='account'&&A.tab==='pro')?'aria-current="page"':''}>${aicon(i)}${l}${k==='cart'&&n?`<span class="ap-badge">${n}</span>`:''}</button>`).join('')}</nav>
       ${appSheet()}
-      ${A.push?`<div class="ap-push ${A.pushAnim?'anim':''}" role="status"><span class="ico">FRU</span><span><b>FRUWA</b><br>${esc(A.push)}</span></div>`:''}
+      ${A.push&&Date.now()-(A.pushAt||0)<3500?`<div class="ap-push ${A.pushAnim?'anim':''}" role="status" data-act="a-push-close" style="cursor:pointer"><span class="ico">FRU</span><span><b>FRUWA</b><br>${esc(A.push)}</span></div>`:''}
     </div></div></div>`;
   A.anim=false; A.pushAnim=false; return html;
 }
-function appPush(t){ const A=AP(); A.push=t; A.pushAnim=true; clearTimeout(appPush.t); appPush.t=setTimeout(()=>{ A.push=null; if(route.cur==='app') render(true) },3200) }
+/* Bandeau de notification : disparaît après 3 s ou au toucher, et jamais gardé après une fermeture de l'appli */
+function appPush(t){ const A=AP(); A.push=t; A.pushAt=Date.now(); A.pushAnim=true; clearTimeout(appPush.t); appPush.t=setTimeout(()=>{ A.push=null; if(route.cur==='app') render(true) },3200) }
+document.addEventListener('visibilitychange',()=>{ const A=typeof S!=='undefined'&&S.app; if(!document.hidden&&A&&A.push&&Date.now()-(A.pushAt||0)>=3500){ A.push=null; if(route.cur==='app') render(true) } });
 
 /* ================= NAVIGATION ================= */
 function viewOf(){ const h=(location.hash||'#app').slice(1); if(h==='app') return ['app','app'];
@@ -2201,6 +2203,7 @@ document.addEventListener('click',async e=>{
     case 'a-open': { const bp=prod(baseId(id)); if(!bp||!modesOf(bp).length) return; const k=String(id).endsWith(PC)?id:keyOf(bp.id,curMode(bp)); A.sheet=k; A.pick=S.cart.p[k]||defQty(sprod(k)); A.anim=true; break }
     case 'a-mode': { const u=a.dataset.m==='piece'?'piece':'kg', k=keyOf(id,u); if(!sprod(k)) return; S.mode={...(S.mode||{}),[id]:u}; A.sheet=k; A.pick=S.cart.p[k]||defQty(sprod(k)); A.anim=false; break }
     case 'a-close': A.sheet=null; break;
+    case 'a-push-close': clearTimeout(appPush.t); A.push=null; break;
     case 'a-inc': { const sp=sprod(A.sheet); if(!sp) return; A.pick=Math.min(isPiece(sp)?99:50000,A.pick+stepOf(sp)); break }
     case 'a-dec': { const sp=sprod(A.sheet); if(!sp) return; A.pick=Math.max(stepOf(sp),A.pick-stepOf(sp)); break }
     case 'a-add': { const sp=sprod(A.sheet); if(!sp) return; S.cart.p[A.sheet]=A.pick; appPush(`${sp.name} · ${qtyLabel(sp,A.pick)} dans votre panier`); A.sheet=null; break }
