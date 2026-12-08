@@ -1,7 +1,7 @@
-# FRUWA pour iPhone
+# FRUWA pour iPhone et Android
 
-Ce dossier transforme l'appli web FRUWA en vraie appli iPhone (avec Capacitor).
-L'appli iPhone utilise le même code que le site (`../index.html`), donc chaque
+Ce dossier transforme l'appli web FRUWA en vraies applis iPhone et Android (avec Capacitor).
+Les applis utilisent le même code que le site (`../index.html`), donc chaque
 amélioration du site arrive aussi dans l'appli après un `npm run sync`.
 
 ## Tester sur ton iPhone (gratuit, avec ton Mac)
@@ -24,11 +24,26 @@ amélioration du site arrive aussi dans l'appli après un `npm run sync`.
 
 Avec le compte gratuit, l'appli installée marche **7 jours**, puis il faut refaire ▶︎.
 
+## Tester sur Android (gratuit, avec ton Mac)
+
+1. Installe **Android Studio** (gratuit) depuis developer.android.com/studio.
+2. Dans le Terminal :
+
+       cd fruwa-appli/app-ios
+       npm run sync
+       npm run ouvrir-android
+
+3. Android Studio s'ouvre et prépare le projet (la première fois c'est long).
+4. Pour tester : un téléphone virtuel (Device Manager) ou un téléphone Android branché
+   en USB avec le « débogage USB » activé. Puis clique sur ▶︎.
+
 ## Après une modification du site
 
     cd fruwa-appli && git pull
     cd app-ios && npm run sync
 
-## Publier sur l'App Store (plus tard)
+## Publier (plus tard)
 
-Il faudra le compte **Apple Developer** (payant, chaque année). Rien n'est payé tant que tu ne l'as pas décidé.
+- App Store : compte **Apple Developer** (payant, chaque année).
+- Play Store : compte **Google Play Console** (payant une seule fois).
+ Rien n'est payé tant que tu ne l'as pas décidé.

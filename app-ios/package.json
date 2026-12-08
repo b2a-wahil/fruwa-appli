@@ -2,13 +2,15 @@
   "name": "fruwa-ios",
   "version": "1.0.0",
   "private": true,
-  "description": "FRUWA pour iPhone (Capacitor) : emballe l'appli web dans une vraie appli iOS.",
+  "description": "FRUWA pour iPhone et Android (Capacitor) : emballe l'appli web dans de vraies applis.",
   "scripts": {
     "www": "node scripts/copier-www.mjs",
-    "sync": "node scripts/copier-www.mjs && npx cap sync ios",
-    "ouvrir": "npx cap open ios"
+    "sync": "node scripts/copier-www.mjs && npx cap sync",
+    "ouvrir": "npx cap open ios",
+    "ouvrir-android": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.2",
     "@capacitor/core": "8.6.2",
     "@capacitor/ios": "8.6.2"
   },
