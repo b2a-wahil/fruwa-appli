@@ -676,7 +676,11 @@ const SUB = {
   oignon:'Bulbes',ail:'Bulbes',salade:'Salades',brocoli:'Choux',chou:'Choux',haricot:'Légumes à gousses',champignon:'Champignons',
 };
 const PIECES={avocat:120,ananas:290,mangue:180,melon:250,pasteque:450,salade:120,chou:220,brocoli:200}; // prix d'exemple à la pièce (pk = prix au kilo, pp = prix à la pièce ; null = pas vendu de cette façon)
-const DEFAULT_PRODUCTS = BASE_PRODUCTS.map(([id,name,cat,pk,color,shape],i)=>({id,name,cat,sub:SUB[id]||'',origin:'',pk:PIECES[id]?null:pk,pp:PIECES[id]??null,unit:PIECES[id]?'piece':'kg',color,shape,visible:true,order:i}));
+/* Poids moyen estimé d'une pièce (g) : sert à afficher un prix estimé pour les produits au poids achetés à la pièce.
+   Le livreur pèse à la livraison et le client paie le poids réel. Modifiable dans Admin → Produits. null = pas proposé à la pièce. */
+const PW={pomme:180,poire:180,banane:180,orange:200,clementine:70,mandarine:80,citron:120,kiwi:90,mangue:400,ananas:1200,avocat:200,peche:150,nectarine:150,prune:50,
+  melon:1000,pasteque:4000,grenade:300,figue:50,tomate:120,pdt:180,carotte:100,courgette:250,aubergine:300,poivron:180,concombre:350,oignon:150,ail:50,salade:400,brocoli:400,chou:1000,patatedouce:300};
+const DEFAULT_PRODUCTS = BASE_PRODUCTS.map(([id,name,cat,pk,color,shape],i)=>({id,name,cat,sub:SUB[id]||'',origin:'',pk:PIECES[id]?null:pk,pp:PIECES[id]??null,pw:PW[id]??null,unit:PIECES[id]?'piece':'kg',color,shape,visible:true,order:i}));
 const BASKETS = [
   {id:'f1',cat:'fruits',size:'Petit',kg:3,pc:1200},{id:'f2',cat:'fruits',size:'Moyen',kg:5,pc:1800},
   {id:'f3',cat:'fruits',size:'Grand',kg:7,pc:2500},{id:'f4',cat:'fruits',size:'Famille',kg:10,pc:3400},
@@ -745,7 +749,7 @@ async function writeDoc(path,data){
   catch(e){ toast(e.code==='invalid_argument'?'Modification refusée : réservée à l\'administrateur.':'Enregistrement impossible, réessayez.'); return false }
 }
 async function deleteDoc(path){ if(typeof CL!=='undefined'&&CL.on) return cloudShopPush(path); if(!SH.db){ save(); return true } try{ await SH.db.doc(path).delete(); return true }catch(e){ toast('Suppression impossible.'); return false } }
-const cleanProduct=p=>({name:p.name,cat:p.cat,unit:p.unit==='piece'?'piece':'kg',sub:p.sub||'',origin:p.origin||'',pk:p.pk>0?p.pk:null,pp:p.pp>0?p.pp:null,color:p.color||'#9AA59C',shape:p.shape||'round',visible:p.visible!==false,out:!!p.out,featured:!!p.featured,order:p.order??999});
+const cleanProduct=p=>({name:p.name,cat:p.cat,unit:p.unit==='piece'?'piece':'kg',sub:p.sub||'',origin:p.origin||'',pk:p.pk>0?p.pk:null,pp:p.pp>0?p.pp:null,pw:p.pw>0?Math.round(p.pw):null,color:p.color||'#9AA59C',shape:p.shape||'round',visible:p.visible!==false,out:!!p.out,featured:!!p.featured,order:p.order??999});
 async function saveProduct(p){ return writeDoc('products/'+p.id,cleanProduct(p)) }
 async function saveCat(c){ return writeDoc('categories/'+c.id,{name:c.name,order:c.order??0,active:c.active!==false}) }
 async function saveAllCats(){ let ok=true; for(const c of S.cats) ok=(await saveCat(c))&&ok; return ok }
@@ -785,21 +789,25 @@ const linePrice=(p,q)=>isPiece(p)?p.pk*q:Math.round(p.pk*q/1000);
 const stepOf=p=>isPiece(p)?1:STEP;
 const defQty=p=>isPiece(p)?1:500;
 const unitTxt=p=>isPiece(p)?'pièce':'kg';
-const qtyLabel=(p,q)=>isPiece(p)?`${q} pièce${q>1?'s':''}`:kg(q);
+const qtyLabel=(p,q)=>isPiece(p)?`${q} pièce${q>1?'s':''}${p.est?` (≈ ${kg(p.pw*q)})`:''}`:kg(q);
 const qtyVal=(p,q)=>isPiece(p)?String(q):(q<1000?q+' g':(q/1000).toLocaleString('fr-FR')+' kg');
 /* Chaque produit peut se vendre au poids (pk, prix au kilo) et/ou à la pièce (pp, prix par pièce).
    Dans le panier, la clé « id » = au poids, « id@pc » = à la pièce : le client peut prendre les deux. */
 const PC='@pc';
-const hasKg=p=>!!p&&p.pk>0, hasPc=p=>!!p&&p.pp>0;
+const hasKg=p=>!!p&&p.pk>0, fixedPc=p=>!!p&&p.pp>0, weighPc=p=>!!p&&!(p.pp>0)&&p.pk>0&&p.pw>0, hasPc=p=>fixedPc(p)||weighPc(p);
 const modesOf=p=>[hasKg(p)&&'kg',hasPc(p)&&'piece'].filter(Boolean);
 const keyOf=(id,u)=>u==='piece'?id+PC:id;
 const baseId=k=>{k=String(k);return k.endsWith(PC)?k.slice(0,-PC.length):k};
-function vprod(p,u){ if(!p) return null; u=u==='piece'?'piece':'kg'; const pk=u==='piece'?p.pp:p.pk; if(!(pk>0)) return null; return {...p,id:keyOf(p.id,u),pid:p.id,unit:u,pk} }
+function vprod(p,u){ if(!p) return null; u=u==='piece'?'piece':'kg';
+  if(u==='piece'&&weighPc(p)) return {...p,id:keyOf(p.id,u),pid:p.id,unit:u,pk:Math.max(1,Math.round(p.pk*p.pw/1000)),est:true,pkg:p.pk,pw:p.pw};
+  const pk=u==='piece'?p.pp:p.pk; if(!(pk>0)) return null; return {...p,id:keyOf(p.id,u),pid:p.id,unit:u,pk} }
 const sprod=k=>k==null?null:vprod(prod(baseId(k)),String(k).endsWith(PC)?'piece':'kg');
 const defMode=p=>{ const m=modesOf(p); return m.includes(p.unit)?p.unit:(m[0]||'kg') };
 const curMode=p=>{ const m=S.mode&&S.mode[p.id]; return modesOf(p).includes(m)?m:defMode(p) };
 const modeName=u=>u==='piece'?'À la pièce':'Au poids';
-const priceTxt=p=>modesOf(p).map(u=>`${eur(u==='piece'?p.pp:p.pk)} / ${u==='piece'?'pièce':'kg'}`).join(' · ')||'Prix à venir';
+const unitPriceTxt=v=>v.est?`≈ ${eur(v.pk)} / pièce (≈ ${v.pw} g)`:`${eur(v.pk)} / ${unitTxt(v)}`;
+const priceTxt=p=>modesOf(p).map(u=>unitPriceTxt(vprod(p,u))).join(' · ')||'Prix à venir';
+const EST_NOTE='Pesé à la livraison : vous payez le poids réel.';
 const priceShort=p=>{ const v=vprod(p,defMode(p)); return v?`${eur(v.pk)}<i>/${unitTxt(v)}</i>`:'Prix à venir' };
 const cartTxt=p=>modesOf(p).filter(u=>S.cart.p[keyOf(p.id,u)]).map(u=>qtyLabel(vprod(p,u),S.cart.p[keyOf(p.id,u)])).join(' + ');
 function modeSwitch(p,cur,act){ const ms=modesOf(p); if(ms.length<2) return '';
@@ -808,6 +816,7 @@ function modeSwitch(p,cur,act){ const ms=modesOf(p); if(ms.length<2) return '';
 function migrateProducts(){ (S.products||[]).forEach(p=>{
   if(p.pp===undefined){ if(p.unit==='piece'){ p.pp=p.pk??null; p.pk=null } else p.pp=null }
   if(p.pk===undefined) p.pk=null;
+  if(p.pw===undefined) p.pw=PW[p.id]??null;
   if(!hasKg(p)&&hasPc(p)&&S.costs&&S.costs[p.id]!=null&&S.costs[p.id+PC]==null){ S.costs[p.id+PC]=S.costs[p.id]; delete S.costs[p.id] } }) }
 function migrateCart(c){ if(!c||!c.p) return; for(const [k,q] of Object.entries(c.p)){ if(!k.endsWith(PC)&&q>0&&q<100){ delete c.p[k]; c.p[k+PC]=(c.p[k+PC]||0)+q } } }
 function migrateAll(){ migrateProducts(); migrateCart(S.cart); Object.values(S.fav||{}).forEach(migrateCart);
@@ -937,10 +946,10 @@ function createOrder({accId,cart,date,address='',city='',cp='',phone='',pay='Esp
   if(fwDisc>t.sub-pz.welcome-pz.promoDisc) return {ok:false,err:'La réduction ne peut pas dépasser le montant des produits.'};
   const feeCalc=deliveryFee(city,t.sub,!!pz.promo?.freeShip);
   const o={id:'F-'+(S.seq++),acc:accId,created:new Date().toISOString(),date,address,city,cp,phone,pay,source,
-    lines:t.ps.map(l=>({label:`${l.p.name} · ${qtyLabel(l.p,l.g)}`,c:l.c})).concat(t.bs.map(l=>({label:`${l.q} × ${bName(l.b)}`,c:l.c}))),
-    sub:t.sub,grams:t.grams,welcome:pz.welcome,promo:pz.promo?pz.promo.promo.code:'',promoDisc:pz.promoDisc,freeShip:!!pz.promo?.freeShip,
+    lines:t.ps.map(l=>({label:`${l.p.name} · ${qtyLabel(l.p,l.g)}${l.p.est?', pesé à la livraison':''}`,c:l.c})).concat(t.bs.map(l=>({label:`${l.q} × ${bName(l.b)}`,c:l.c}))),
+    sub:t.sub,grams:t.grams,welcome:pz.welcome,promo:pz.promo?pz.promo.promo.code:'',promoPct:pz.promo&&pz.promo.promo.type==='percent'?pz.promo.promo.value:0,promoDisc:pz.promoDisc,freeShip:!!pz.promo?.freeShip,
     fwUse,fwDisc,fee:feeCalc,refunded:0,status:'En attente',payment:'En attente',first:activeOrders(accId).length===0,
-    items:t.ps.map(l=>({id:l.p.pid,name:l.p.name,unit:l.p.unit==='piece'?'piece':'kg',q:l.g,c:l.c})),baskets:t.bs.map(l=>({id:l.b.id,q:l.q})),
+    items:t.ps.map(l=>({id:l.p.pid,name:l.p.name,unit:l.p.unit==='piece'?'piece':'kg',q:l.g,c:l.c,...(l.p.est?{est:true,pkg:l.p.pkg,pw:l.p.pw}:{})})),baskets:t.bs.map(l=>({id:l.b.id,q:l.q})),
     notes:String(notes||'').trim().slice(0,200),repl:REPL.includes(repl)?repl:REPL[2],email:a.email};
   S.orders.push(o);
   if(o.welcome) a.welcomeUsed=true;
@@ -966,6 +975,21 @@ function setStatus(o,status){
   if(status==='Annulée') return cancelOrder(o);
   if(status!==o.status && status!=='Livrée') notify(o.acc,`Votre commande ${o.id} : ${status.toLowerCase()}.`);
   o.status=status; settle(o); return {ok:true};
+}
+/* Pesée à la livraison : poids réel (g) des produits à la pièce pesés → nouveau prix, nouveau total */
+const needsWeigh=o=>(o.items||[]).some(it=>it.est&&!(it.wr>0));
+function weighOrder(o,weights){
+  if(!o.items) return {ok:false,err:'Commande sans détail.'};
+  let delta=0;
+  o.items.forEach((it,i)=>{ if(!it.est) return; const w=Math.round(+weights[i]); if(!(w>0)) return;
+    const c=Math.round(it.pkg*w/1000); delta+=c-it.c; it.c=c; it.wr=w;
+    if(o.lines[i]) o.lines[i]={label:`${it.name} · ${it.q} pièce${it.q>1?'s':''}, ${kg(w)} pesé${it.q>1?'s':''}`,c} });
+  o.sub+=delta;
+  o.welcome=Math.min(o.welcome||0,o.sub);
+  if(o.promoPct) o.promoDisc=Math.round(o.sub*o.promoPct/100);
+  o.promoDisc=Math.max(0,Math.min(o.promoDisc||0,o.sub-o.welcome));
+  o.fwDisc=Math.max(0,Math.min(o.fwDisc||0,o.sub-o.welcome-o.promoDisc));
+  return {ok:true,delta};
 }
 function setPayment(o,p){ if(o.status==='Annulée') return {ok:false,err:'Commande annulée.'}; o.payment=p; settle(o); return {ok:true} }
 function cancelOrder(o){
@@ -1162,7 +1186,7 @@ function prodCard(bp){
       ${modeSwitch(bp,p.unit,'pmode')}
       ${any&&!inCart?`<p class="small muted" style="margin:0">Déjà dans le panier : ${cartTxt(bp)}</p>`:''}
       ${qtyBox(p,g)}
-      <div class="lineprice"><span class="muted">${inCart?'Dans le panier':'Prix'}</span><b class="num">${eur(linePrice(p,g))}</b></div>
+      <div class="lineprice"><span class="muted">${inCart?'Dans le panier':'Prix'}</span><b class="num">${p.est?'≈ ':''}${eur(linePrice(p,g))}</b></div>${p.est?`<p class="small muted" style="margin:0">${EST_NOTE}</p>`:''}
       ${inCart?`<button class="btn ghost sm" data-act="prem" data-id="${p.id}">Retirer</button>`:`<button class="btn go sm" data-act="padd" data-id="${p.id}">Ajouter</button>`}
     </div>`}
   </article>`;
@@ -1417,10 +1441,10 @@ V.panier=()=>{
   <div class="two">
     <div class="panel">
       ${t.ps.map(({p,g,c})=>`<div class="line"><div class="mini">${shape(p,40)}</div>
-        <div style="min-width:0"><b>${esc(p.name)}</b>${p.out?' <span class="pill off">Épuisé</span>':''}<div class="muted small num">${eur(p.pk)} / ${unitTxt(p)}</div></div>
+        <div style="min-width:0"><b>${esc(p.name)}</b>${p.out?' <span class="pill off">Épuisé</span>':''}<div class="muted small num">${unitPriceTxt(p)}</div>${p.est?`<div class="small muted">${EST_NOTE}</div>`:''}</div>
         <div class="ctl" style="display:grid;gap:6px;justify-items:end">
           ${qtyBox(p,g,{idp:'c'})}
-          <div style="display:flex;gap:12px;align-items:baseline"><button class="link small" data-act="prem" data-id="${p.id}">Supprimer</button><b class="num">${eur(c)}</b></div>
+          <div style="display:flex;gap:12px;align-items:baseline"><button class="link small" data-act="prem" data-id="${p.id}">Supprimer</button><b class="num">${p.est?'≈ ':''}${eur(c)}</b></div>
         </div></div>`).join('')}
       ${t.bs.map(({b,q,c})=>`<div class="line"><div class="mini">${crate(b,44)}</div>
         <div style="min-width:0"><b>${bName(b)}</b><div class="muted small num">${eur(b.pc)} · ≈ ${b.kg} kg</div></div>
@@ -1579,14 +1603,14 @@ function daySelect(){ const ds=dayChoices(); if(!S.adDay||!ds.includes(S.adDay))
   return `<label class="f noprint" for="ad-day" style="max-width:320px">Jour de livraison<select id="ad-day" data-act="adDay">${ds.map(d=>{const n=S.orders.filter(o=>o.date===d&&o.status!=='Annulée').length;return `<option value="${d}" ${d===S.adDay?'selected':''}>${cap(fmtDate(fromIso(d)))} · ${n} commande${n>1?'s':''}</option>`}).join('')}</select></label>` }
 function purchaseList(day){
   const os=S.orders.filter(o=>o.date===day&&o.status!=='Annulée'), map={}, bmap={}, old=os.filter(o=>!o.items).length;
-  os.forEach(o=>{ (o.items||[]).forEach(it=>{ const k=keyOf(it.id,it.unit); (map[k]||(map[k]={id:it.id,name:it.name,unit:it.unit,q:0,n:0})); map[k].q+=it.q; map[k].n++ }); (o.baskets||[]).forEach(b=>{ bmap[b.id]=(bmap[b.id]||0)+b.q }) });
+  os.forEach(o=>{ (o.items||[]).forEach(it=>{ const k=keyOf(it.id,it.unit); (map[k]||(map[k]={id:it.id,name:it.name,unit:it.unit,q:0,n:0,est:!!it.est,g:0})); if(it.est) map[k].g+=it.wr||(it.pw*it.q); map[k].q+=it.q; map[k].n++ }); (o.baskets||[]).forEach(b=>{ bmap[b.id]=(bmap[b.id]||0)+b.q }) });
   const rows=Object.values(map).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
   return {os,rows,baskets:Object.entries(bmap).map(([id,q])=>({b:bsk(id),q})).filter(x=>x.b),old};
 }
-const qtyTxt=it=>it.unit==='piece'?`${it.q} pièce${it.q>1?'s':''}`:kg(it.q);
+const qtyTxt=it=>it.unit==='piece'?`${it.q} pièce${it.q>1?'s':''}${it.est?` (≈ ${kg(it.g)})`:''}`:kg(it.q);
 function adAchats(){
   const day=(daySelect(), S.adDay), {os,rows,baskets,old}=purchaseList(day);
-  const cost=it=>{ const c=S.costs[keyOf(it.id,it.unit)]; return c==null?null:(it.unit==='piece'?c*it.q:Math.round(c*it.q/1000)) }, tot=rows.reduce((s,it)=>s+(cost(it)||0),0), miss=rows.some(it=>cost(it)==null);
+  const cost=it=>{ if(it.est){ const c=S.costs[it.id]; return c==null?null:Math.round(c*it.g/1000) } const c=S.costs[keyOf(it.id,it.unit)]; return c==null?null:(it.unit==='piece'?c*it.q:Math.round(c*it.q/1000)) }, tot=rows.reduce((s,it)=>s+(cost(it)||0),0), miss=rows.some(it=>cost(it)==null);
   return `<p class="small muted noprint">Tout ce qu'il faut acheter chez vos fournisseurs pour les commandes du jour choisi, produit par produit. Les commandes annulées ne comptent pas.</p>
   ${daySelect()}
   <h2>Liste d'achats · ${cap(fmtDate(fromIso(day)))}</h2>
@@ -1649,7 +1673,7 @@ function adAvis(){
 }
 function adProduits(){
   return `<p class="small muted">Les prix d'achat sont rangés à part : seuls les administrateurs les voient, jamais les clients. Prix de vente : exemples. Origines : à saisir d'après vos fournisseurs.</p>
-    <p class="small"><b>Au poids et à la pièce :</b> un produit avec ses deux prix de vente laisse le client choisir. Laisse un prix vide pour ne pas vendre de cette façon.${(()=>{const n=S.products.filter(p=>!hasPc(p)).length, k=S.products.filter(p=>!hasKg(p)).length; return (n?` <span class="todo">${n} produit${n>1?'s':''} sans prix à la pièce</span>`:'')+(k?` <span class="todo">${k} produit${k>1?'s':''} sans prix au kilo</span>`:'')})()}</p>
+    <p class="small"><b>Au poids et à la pièce :</b> le client peut choisir dès qu'un produit est vendu des deux façons. À la pièce, deux possibilités : un <b>prix fixe</b> (« Vente €/pièce »), ou, si cette case est vide, une <b>pièce pesée</b> : le client voit un prix estimé (prix au kilo × poids moyen) et le livreur pèse à la livraison ; le client paie le poids réel. Les poids moyens sont des estimations, à corriger selon tes produits. Vide le poids moyen pour ne pas proposer un produit à la pièce.${(()=>{const n=S.products.filter(p=>!hasPc(p)).length, k=S.products.filter(p=>!hasKg(p)).length; return (n?` <span class="todo">${n} produit${n>1?'s':''} sans prix à la pièce</span>`:'')+(k?` <span class="todo">${k} produit${k>1?'s':''} sans prix au kilo</span>`:'')})()}</p>
     <datalist id="sublist">${[...new Set(Object.values(SUB).concat(S.products.map(p=>p.sub).filter(Boolean)))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <form class="panel" data-form="addProd" novalidate><h3>Ajouter un produit</h3><div class="grid3">
       <label class="f" for="np-name">Nom<input type="text" id="np-name" name="name" placeholder="Ex. Navets"></label>
@@ -1663,7 +1687,7 @@ function adProduits(){
       <label class="f" for="np-buy">Prix d'achat au kilo (€)<input type="number" id="np-buy" name="buy" step="0.01" min="0"></label>
       <label class="f" for="np-buyp">Prix d'achat à la pièce (€)<input type="number" id="np-buyp" name="buyp" step="0.01" min="0"></label>
     </div><div class="err" data-err aria-live="polite"></div><button class="btn green sm" type="submit" style="justify-self:start">Ajouter le produit</button></form>
-    <div class="tablewrap"><table><thead><tr><th>Produit</th><th>Catalogue</th><th>Sous-catégorie</th><th>Origine</th><th>Achat €/kg</th><th>Vente €/kg</th><th>Achat €/pièce</th><th>Vente €/pièce</th><th>Marge brute</th><th>Affiché d'abord</th><th>Visible</th><th>Épuisé</th><th>En avant</th><th></th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th>Produit</th><th>Catalogue</th><th>Sous-catégorie</th><th>Origine</th><th>Achat €/kg</th><th>Vente €/kg</th><th>Achat €/pièce</th><th>Vente €/pièce</th><th>Poids moyen d'une pièce (g)</th><th>Marge brute</th><th>Affiché d'abord</th><th>Visible</th><th>Épuisé</th><th>En avant</th><th></th></tr></thead><tbody>
     ${S.products.map(p=>{const buy=S.costs[p.id], buyp=S.costs[p.id+PC], money=c=>c!=null?(c/100).toFixed(2):'', mg=(sell,b,u)=>sell>0&&b!=null?`${eur(sell-b)}/${u} · ${Math.round((sell-b)/sell*100)} %`:'';
       const marg=[mg(p.pk,buy,'kg'),mg(p.pp,buyp,'pièce')].filter(Boolean).join('<br>');return `<tr><td>${esc(p.name)}</td>
       <td><select id="cat-${p.id}" data-act="pcat" data-id="${p.id}" aria-label="Catégorie ${esc(p.name)}">${cats().map(c=>`<option value="${c.id}" ${c.id===p.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select></td>
@@ -1673,6 +1697,7 @@ function adProduits(){
       <td><input type="number" step="0.01" min="0" id="pk-${p.id}" data-act="ppk" data-id="${p.id}" value="${p.pk>0?money(p.pk):''}" placeholder="pas au poids" aria-label="Prix de vente au kilo ${esc(p.name)}"></td>
       <td><input type="number" step="0.01" min="0" id="buyp-${p.id}" data-act="pbuy" data-id="${p.id}${PC}" value="${money(buyp)}" placeholder="à saisir" aria-label="Prix d'achat à la pièce ${esc(p.name)}"></td>
       <td><input type="number" step="0.01" min="0" id="pp-${p.id}" data-act="ppp" data-id="${p.id}" value="${p.pp>0?money(p.pp):''}" placeholder="pas à la pièce" aria-label="Prix de vente à la pièce ${esc(p.name)}"></td>
+      <td><input type="number" step="1" min="0" id="pw-${p.id}" data-act="ppw" data-id="${p.id}" value="${p.pw>0?p.pw:''}" placeholder="—" style="width:80px" aria-label="Poids moyen d'une pièce de ${esc(p.name)} en grammes"></td>
       <td class="num small">${marg||'<span class="muted">—</span>'}</td>
       <td><select id="un-${p.id}" data-act="punit" data-id="${p.id}" aria-label="Mode affiché d'abord pour ${esc(p.name)}" ${modesOf(p).length<2?'disabled':''}><option value="kg" ${defMode(p)==='kg'?'selected':''}>au poids</option><option value="piece" ${defMode(p)==='piece'?'selected':''}>à la pièce</option></select></td>
       <td><input type="checkbox" id="vis-${p.id}" data-act="pvis" data-id="${p.id}" ${p.visible!==false?'checked':''} aria-label="Visible"></td>
@@ -1820,6 +1845,7 @@ function proActions(o){
   return `${o.status!=='En livraison'&&o.status!=='Livrée'?`<button class="btn ghost" data-act="proStart">Je pars livrer (passer « En livraison »)</button>`:''}
   <form class="panel" data-form="collect" novalidate style="border-color:var(--green)">
     <h3>Livraison et encaissement</h3>
+    ${(o.items||[]).some(it=>it.est)?`<div style="display:grid;gap:10px"><b>Pesée des produits à la pièce</b>${o.items.map((it,i)=>it.est?`<label class="f" for="wr-${i}">${esc(it.name)} · ${it.q} pièce${it.q>1?'s':''} (≈ ${kg(it.pw*it.q)} prévus, ${eur(it.pkg)}/kg) : poids réel en grammes<input type="number" id="wr-${i}" name="wr-${i}" min="1" step="1" inputmode="numeric" value="${it.wr||''}" placeholder="ex. ${it.pw*it.q}"></label>`:'').join('')}<button class="btn ghost sm" type="button" data-act="proWeigh" style="justify-self:start">Calculer le prix réel</button></div>`:''}
     ${d.fee==null?`<label class="f" for="pro-fee">Frais de livraison (€)<input type="number" id="pro-fee" name="fee" step="0.01" min="0" inputmode="decimal"></label><p class="small muted">Sur le vrai site, ils seront calculés automatiquement selon la distance.</p>`:''}
     <div class="choices" role="radiogroup" aria-label="Moyen de paiement">
       <label class="choice"><input type="radio" name="method" value="Espèces" ${o.pay==='Espèces'?'checked':''}><span><b>Espèces</b></span></label>
@@ -1941,7 +1967,7 @@ AV.shop=()=>{ const A=AP(); if(!catActive(A.cat)) A.cat=activeCats()[0]?.id||'';
 AV.cart=()=>{ const t=totals(); if(!t.count) return `<div style="text-align:center;display:grid;gap:12px;padding-top:40px"><h2>Panier vide</h2><p class="muted">Ajoutez des fruits et légumes au poids.</p><button class="ap-btn go" data-act="a-tab" data-id="shop">Voir la boutique</button></div>`;
   const pz=pricing(S.session,t,{promoCode:S.promoApplied});
   return `<h2 style="font-size:1.6rem">Mon panier</h2>
-  <div>${t.ps.map(({p,g,c})=>`<div class="ap-row" style="cursor:default"><div class="ph">${shape(p,44)}</div><div class="meta"><b>${esc(p.name)}${p.out?' <span class="minus small">Épuisé</span>':''}</b><span class="num">${eur(c)}</span><small class="num">${eur(p.pk)}/${unitTxt(p)}</small></div>
+  <div>${t.ps.map(({p,g,c})=>`<div class="ap-row" style="cursor:default"><div class="ph">${shape(p,44)}</div><div class="meta"><b>${esc(p.name)}${p.out?' <span class="minus small">Épuisé</span>':''}</b><span class="num">${p.est?'≈ ':''}${eur(c)}</span><small class="num">${unitPriceTxt(p)}${p.est?' · pesé à la livraison':''}</small></div>
     ${qtyBox(p,g,{cls:'ap-step',idp:'a'})}</div>`).join('')}
     ${t.bs.map(({b,q,c})=>`<div class="ap-row" style="cursor:default"><div class="ph">${crate(b,44)}</div><div class="meta"><b>${bName(b)}</b><span class="num">${eur(c)}</span></div><div class="ap-step"><button data-act="bdec" data-id="${b.id}">−</button><output>${q}</output><button data-act="binc" data-id="${b.id}">+</button></div></div>`).join('')}</div>
   ${promoBox('ap-',pz)}
@@ -2040,9 +2066,9 @@ function appSheet(){ const A=AP(), p=sprod(A.sheet); if(!p) return ''; const g=A
   return `<div class="ap-shade" data-act="a-close"></div><div class="ap-sheet ${A.anim?'anim':''}" role="dialog" aria-label="${esc(p.name)}">
     <div class="grab"></div><div class="heroimg" style="--pc:${p.color}">${shape(p,110)}<em>Illustration</em></div>
     <div><span class="small" style="color:var(--green);font-weight:700;text-transform:uppercase;letter-spacing:.05em">${esc(catName(p.cat))} · ${esc(p.sub)}</span><h2 style="font-size:1.6rem">${esc(p.name)}</h2></div>
-    <div class="ap-facts">${modesOf(bp).map(u=>`<div>${u==='piece'?'Prix à la pièce':'Prix au kilo'}<b class="num">${eur(u==='piece'?bp.pp:bp.pk)}</b></div>`).join('')}<div>Origine<b>${p.origin?esc(p.origin):'<i>à renseigner</i>'}</b></div></div>
+    <div class="ap-facts">${modesOf(bp).map(u=>{const v=vprod(bp,u);return `<div>${u==='piece'?(v.est?'À la pièce (estimé)':'Prix à la pièce'):'Prix au kilo'}<b class="num">${v.est?`≈ ${eur(v.pk)}`:eur(v.pk)}</b></div>`}).join('')}<div>Origine<b>${p.origin?esc(p.origin):'<i>à renseigner</i>'}</b></div></div>
     ${p.out?`<p class="msg ko">Épuisé pour le moment. Revenez bientôt !</p>`:`${modeSwitch(bp,p.unit,'a-mode')}${qtyBox(p,g,{cls:'ap-bigstep',dec:'a-dec',inc:'a-inc',act:'aqty',idp:'s'})}
-    <button class="ap-btn go" data-act="a-add">${S.cart.p[p.id]?'Mettre à jour':'Ajouter'} · ${eur(linePrice(p,g))}</button>`}
+    ${p.est?`<p class="small muted" style="text-align:center;margin:0">${EST_NOTE} Environ ${kg(p.pw*g)}.</p>`:''}<button class="ap-btn go" data-act="a-add">${S.cart.p[p.id]?'Mettre à jour':'Ajouter'} · ${p.est?'≈ ':''}${eur(linePrice(p,g))}</button>`}
     ${S.cart.p[p.id]?'<button class="ap-btn ghost" data-act="a-remove">Retirer du panier</button>':''}
   </div>`}
 function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me() && A.tab!=='pro'; const n=totals().count;
@@ -2180,6 +2206,8 @@ document.addEventListener('click',async e=>{
     /* espace pro, catalogues, équipe */
     case 'staffLogout': S.staffSession=null; S.proOrder=null; toast('Déconnecté de l\'Espace pro'); if(route.cur==='admin'){ save(); location.hash='#pro'; return } break;
     case 'proOpen': S.proOrder=id; break;
+    case 'proWeigh': { const po=S.orders.find(x=>x.id===S.proOrder); if(!po) return; const w={}; po.items.forEach((it,i)=>{ const el=document.getElementById('wr-'+i); if(it.est&&el) w[i]=el.value });
+      weighOrder(po,w); if(needsWeigh(po)){ toast('Indiquez le poids réel de chaque produit à la pièce.'); break } logOrder(po,`Pesée : nouveau total produits ${eur(po.sub)}`); toast(`Prix réel calculé : ${eur(amountDue(po).total)} à encaisser`); break }
     case 'proClose': S.proOrder=null; break;
     case 'proStart': { const po=S.orders.find(x=>x.id===S.proOrder); if(result(setStatus(po,'En livraison'),'Commande en livraison : le client est prévenu')) logOrder(po,'Départ en livraison'); break }
     case 'quickCat': { const r=await addCatalog(id); if(!r.ok) return toast(r.err); save(); return }
@@ -2223,6 +2251,8 @@ document.addEventListener('change',async e=>{
       if(a.dataset.act==='aqty') AP().pick=r.q; else if(S.cart.p[id]) S.cart.p[id]=r.q; else S.pick[id]=r.q; if(r.note) toast(r.note); break }
     case 'psub': p.sub=a.value.trim(); return prodWrite('Sous-catégorie mise à jour');
     case 'porigin': p.origin=a.value.trim(); return prodWrite('Origine mise à jour');
+    case 'ppw': { const v=a.value.trim()===''?null:Math.round(parseFloat(a.value.replace(',','.'))); if(v!=null&&!(v>0)){ toast('Poids invalide'); render(true); return } p.pw=v; if(!modesOf(p).includes(p.unit)) p.unit=modesOf(p)[0]||'kg';
+      return prodWrite(v?`${p.name} : ≈ ${v} g la pièce${p.pp>0?'':' (prix à la pièce estimé, pesé à la livraison)'}`:`${p.name} : poids moyen retiré`) }
     case 'ppk': case 'ppp': { const pc=a.dataset.act==='ppp', f=pc?'pp':'pk', other=pc?'pk':'pp', lbl=pc?'pièce':'kg';
       if(a.value.trim()===''){ if(!(p[other]>0)){ toast('Il faut au moins un prix : au kilo ou à la pièce.'); render(true); return } p[f]=null; if(!modesOf(p).includes(p.unit)) p.unit=modesOf(p)[0]; return prodWrite(`${p.name} : plus vendu ${pc?'à la pièce':'au poids'}`) }
       const v=Math.round(parseFloat(a.value.replace(',','.'))*100); if(!(v>0)){ toast('Prix invalide'); render(true); return } p[f]=v; return prodWrite(`Prix mis à jour : ${eur(v)}/${lbl}, partout`) }
@@ -2319,6 +2349,7 @@ document.addEventListener('submit',async e=>{
     const o=S.orders.find(x=>x.id===v); if(!o) return fail(`Commande ${v||''} introuvable. Vérifiez le numéro (dans la maquette, seules les commandes passées dans ce navigateur sont visibles).`); S.proOrder=o.id; save(); render(true); return }
   if(form==='collect'){ const o=S.orders.find(x=>x.id===S.proOrder); if(!o) return;
     if(o.status==='Annulée') return fail('Cette commande est annulée.');
+    if((o.items||[]).some(it=>it.est)){ const w={}; o.items.forEach((it,i)=>{ if(it.est&&f.elements['wr-'+i]) w[i]=f.elements['wr-'+i].value }); weighOrder(o,w); if(needsWeigh(o)) return fail('Indiquez le poids réel de chaque produit à la pièce.') }
     if(amountDue(o).fee==null){ const v=parseFloat(F('fee').replace(',','.')); if(!(v>=0)) return fail('Indiquez les frais de livraison.'); o.fee=Math.round(v*100) }
     const method=f.querySelector('[name=method]:checked')?.value; if(!method) return fail('Choisissez le moyen de paiement.');
     if(!f.elements.handed.checked) return fail('Confirmez que la commande a été remise au client.');
