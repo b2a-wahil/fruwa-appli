@@ -182,6 +182,11 @@ label.cb{display:flex;gap:8px;align-items:center;font-weight:600;font-size:.92re
 .prod .origin{font-size:.8rem;color:var(--muted)}
 .prod .origin i{color:var(--orange-text);font-style:normal}
 .prod .foot{padding:10px 12px 12px;display:grid;gap:8px}
+.modesw{display:inline-flex;gap:2px;padding:3px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);justify-self:start;max-width:100%}
+.modesw button{border:0;background:none;font:inherit;font-size:.85rem;font-weight:700;padding:6px 12px;min-height:34px;border-radius:999px;cursor:pointer;color:var(--muted)}
+.modesw button[aria-pressed="true"]{background:var(--green);color:var(--green-ink)}
+.ap-sheet .modesw{justify-self:center}
+.ap-card2 .both{color:var(--green);font-weight:700}
 .stepper{display:grid;grid-template-columns:38px 1fr 38px;align-items:center;border:1.5px solid var(--line);border-radius:999px;background:var(--bg)}
 .stepper button{background:none;border:0;height:36px;cursor:pointer;font-size:1.2rem;font-weight:700;color:var(--green)}
 .stepper button:disabled{color:var(--line);cursor:not-allowed}
@@ -670,19 +675,21 @@ const SUB = {
   pdt:'Racines et tubercules',carotte:'Racines et tubercules',patatedouce:'Racines et tubercules',
   oignon:'Bulbes',ail:'Bulbes',salade:'Salades',brocoli:'Choux',chou:'Choux',haricot:'Légumes à gousses',champignon:'Champignons',
 };
-const PIECES={avocat:120,ananas:290,mangue:180,melon:250,pasteque:450,salade:120,chou:220,brocoli:200}; // prix d'exemple à la pièce
-const DEFAULT_PRODUCTS = BASE_PRODUCTS.map(([id,name,cat,pk,color,shape],i)=>({id,name,cat,sub:SUB[id]||'',origin:'',pk:PIECES[id]??pk,unit:PIECES[id]?'piece':'kg',color,shape,visible:true,order:i}));
+const PIECES={avocat:120,ananas:290,mangue:180,melon:250,pasteque:450,salade:120,chou:220,brocoli:200}; // prix d'exemple à la pièce (pk = prix au kilo, pp = prix à la pièce ; null = pas vendu de cette façon)
+const DEFAULT_PRODUCTS = BASE_PRODUCTS.map(([id,name,cat,pk,color,shape],i)=>({id,name,cat,sub:SUB[id]||'',origin:'',pk:PIECES[id]?null:pk,pp:PIECES[id]??null,unit:PIECES[id]?'piece':'kg',color,shape,visible:true,order:i}));
 const BASKETS = [
   {id:'f1',cat:'fruits',size:'Petit',kg:3,pc:1200},{id:'f2',cat:'fruits',size:'Moyen',kg:5,pc:1800},
   {id:'f3',cat:'fruits',size:'Grand',kg:7,pc:2500},{id:'f4',cat:'fruits',size:'Famille',kg:10,pc:3400},
   {id:'m1',cat:'mixte',size:'Petit',kg:4,pc:1400},{id:'m2',cat:'mixte',size:'Moyen',kg:6,pc:2000},
   {id:'m3',cat:'mixte',size:'Grand',kg:8,pc:2800},{id:'m4',cat:'mixte',size:'Famille',kg:12,pc:3800},
 ];
-const DEFAULT_SETTINGS = { open:true, minOrder:1000, freeFrom:4000, cutoff:21, capacity:10, baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'km', flatFee:null,
+const DEFAULT_SETTINGS = { open:true, minOrder:0, freeFrom:0, cutoff:21, capacity:10, baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
   zones:[{name:'Toulon',cps:['83000','83100','83200']},{name:'La Garde',cps:['83130']},{name:'La Valette-du-Var',cps:['83160']},{name:'La Crau',cps:['83260']},
     {name:'Solliès-Pont',cps:['83210']},{name:'La Farlède',cps:['83210']},{name:'Hyères',cps:['83400']},{name:'La Seyne-sur-Mer',cps:['83500']},
     {name:'Cuers',cps:['83390']},{name:'Le Pradet',cps:['83220']},{name:'Six-Fours-les-Plages',cps:['83140']}] };
 let MIN_ORDER, FREE_FROM, CUTOFF_H, CAPACITY, ZONES;
+/* FREE_FROM = 0 : la livraison n'est jamais offerte d'office ; MIN_ORDER = 0 : pas de minimum */
+const freeBy=sub=>FREE_FROM>0&&sub>=FREE_FROM;
 const STEP=100;
 const FW = { PER_EURO:1, BLOCK:100, BLOCK_VALUE:500, REF_REWARD:50, WELCOME:500 };
 const T = { EARN:'Attribution après commande', USE:'Utilisation lors d\'une commande', ADMIN:'Correction administrative',
@@ -738,7 +745,7 @@ async function writeDoc(path,data){
   catch(e){ toast(e.code==='invalid_argument'?'Modification refusée : réservée à l\'administrateur.':'Enregistrement impossible, réessayez.'); return false }
 }
 async function deleteDoc(path){ if(typeof CL!=='undefined'&&CL.on) return cloudShopPush(path); if(!SH.db){ save(); return true } try{ await SH.db.doc(path).delete(); return true }catch(e){ toast('Suppression impossible.'); return false } }
-const cleanProduct=p=>({name:p.name,cat:p.cat,unit:p.unit==='piece'?'piece':'kg',sub:p.sub||'',origin:p.origin||'',pk:p.pk,color:p.color||'#9AA59C',shape:p.shape||'round',visible:p.visible!==false,out:!!p.out,featured:!!p.featured,order:p.order??999});
+const cleanProduct=p=>({name:p.name,cat:p.cat,unit:p.unit==='piece'?'piece':'kg',sub:p.sub||'',origin:p.origin||'',pk:p.pk>0?p.pk:null,pp:p.pp>0?p.pp:null,color:p.color||'#9AA59C',shape:p.shape||'round',visible:p.visible!==false,out:!!p.out,featured:!!p.featured,order:p.order??999});
 async function saveProduct(p){ return writeDoc('products/'+p.id,cleanProduct(p)) }
 async function saveCat(c){ return writeDoc('categories/'+c.id,{name:c.name,order:c.order??0,active:c.active!==false}) }
 async function saveAllCats(){ let ok=true; for(const c of S.cats) ok=(await saveCat(c))&&ok; return ok }
@@ -780,6 +787,31 @@ const defQty=p=>isPiece(p)?1:500;
 const unitTxt=p=>isPiece(p)?'pièce':'kg';
 const qtyLabel=(p,q)=>isPiece(p)?`${q} pièce${q>1?'s':''}`:kg(q);
 const qtyVal=(p,q)=>isPiece(p)?String(q):(q<1000?q+' g':(q/1000).toLocaleString('fr-FR')+' kg');
+/* Chaque produit peut se vendre au poids (pk, prix au kilo) et/ou à la pièce (pp, prix par pièce).
+   Dans le panier, la clé « id » = au poids, « id@pc » = à la pièce : le client peut prendre les deux. */
+const PC='@pc';
+const hasKg=p=>!!p&&p.pk>0, hasPc=p=>!!p&&p.pp>0;
+const modesOf=p=>[hasKg(p)&&'kg',hasPc(p)&&'piece'].filter(Boolean);
+const keyOf=(id,u)=>u==='piece'?id+PC:id;
+const baseId=k=>{k=String(k);return k.endsWith(PC)?k.slice(0,-PC.length):k};
+function vprod(p,u){ if(!p) return null; u=u==='piece'?'piece':'kg'; const pk=u==='piece'?p.pp:p.pk; if(!(pk>0)) return null; return {...p,id:keyOf(p.id,u),pid:p.id,unit:u,pk} }
+const sprod=k=>k==null?null:vprod(prod(baseId(k)),String(k).endsWith(PC)?'piece':'kg');
+const defMode=p=>{ const m=modesOf(p); return m.includes(p.unit)?p.unit:(m[0]||'kg') };
+const curMode=p=>{ const m=S.mode&&S.mode[p.id]; return modesOf(p).includes(m)?m:defMode(p) };
+const modeName=u=>u==='piece'?'À la pièce':'Au poids';
+const priceTxt=p=>modesOf(p).map(u=>`${eur(u==='piece'?p.pp:p.pk)} / ${u==='piece'?'pièce':'kg'}`).join(' · ')||'Prix à venir';
+const priceShort=p=>{ const v=vprod(p,defMode(p)); return v?`${eur(v.pk)}<i>/${unitTxt(v)}</i>`:'Prix à venir' };
+const cartTxt=p=>modesOf(p).filter(u=>S.cart.p[keyOf(p.id,u)]).map(u=>qtyLabel(vprod(p,u),S.cart.p[keyOf(p.id,u)])).join(' + ');
+function modeSwitch(p,cur,act){ const ms=modesOf(p); if(ms.length<2) return '';
+  return `<div class="modesw" role="group" aria-label="Acheter ${esc(p.name)} au poids ou à la pièce">${ms.map(u=>`<button type="button" data-act="${act}" data-id="${p.id}" data-m="${u}" aria-pressed="${u===cur}">${modeName(u)}</button>`).join('')}</div>` }
+/* Anciennes données : un produit « à la pièce » avait son prix dans pk */
+function migrateProducts(){ (S.products||[]).forEach(p=>{
+  if(p.pp===undefined){ if(p.unit==='piece'){ p.pp=p.pk??null; p.pk=null } else p.pp=null }
+  if(p.pk===undefined) p.pk=null;
+  if(!hasKg(p)&&hasPc(p)&&S.costs&&S.costs[p.id]!=null&&S.costs[p.id+PC]==null){ S.costs[p.id+PC]=S.costs[p.id]; delete S.costs[p.id] } }) }
+function migrateCart(c){ if(!c||!c.p) return; for(const [k,q] of Object.entries(c.p)){ if(!k.endsWith(PC)&&q>0&&q<100){ delete c.p[k]; c.p[k+PC]=(c.p[k+PC]||0)+q } } }
+function migrateAll(){ migrateProducts(); migrateCart(S.cart); Object.values(S.fav||{}).forEach(migrateCart);
+  if(S.pick) for(const [k,q] of Object.entries(S.pick)) if(!k.endsWith(PC)&&q<100) delete S.pick[k] }
 const weightTxt=t=>[t.grams?'≈ '+kg(t.grams):'',t.pieces?`${t.pieces} pièce${t.pieces>1?'s':''}`:''].filter(Boolean).join(' + ')||'—';
 /* Quantité tapée au clavier : « 1,5 kg », « 1,5 », « 750 g », « 750 » ou un nombre de pièces */
 function parseQty(p,str){
@@ -800,7 +832,7 @@ function zonesFor(cp){ return ZONES.filter(([,cps])=>cps.includes(cp)).map(([n])
 async function hashPw(pw){ const data=new TextEncoder().encode('fruwa:'+pw); try{ const h=await crypto.subtle.digest('SHA-256',data); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('') }catch(e){ let h=0; for(const c of data) h=(h*31+c)|0; return 'x'+h } }
 
 function linesFrom(c){
-  const ps=Object.entries(c.p||{}).filter(([id,g])=>g>0&&prod(id)&&prod(id).visible!==false).map(([id,g])=>({p:prod(id),g,c:linePrice(prod(id),g)}));
+  const ps=Object.entries(c.p||{}).filter(([id,g])=>g>0&&sprod(id)&&sprod(id).visible!==false).map(([id,g])=>({p:sprod(id),g,c:linePrice(sprod(id),g)}));
   const bs=Object.entries(c.b||{}).filter(([,q])=>q>0).map(([id,q])=>({b:bsk(id),q,c:bsk(id).pc*q}));
   return {ps,bs,sub:ps.reduce((s,l)=>s+l.c,0)+bs.reduce((s,l)=>s+l.c,0),grams:ps.filter(l=>!isPiece(l.p)).reduce((s,l)=>s+l.g,0)+bs.reduce((s,l)=>s+l.b.kg*1000*l.q,0),pieces:ps.filter(l=>isPiece(l.p)).reduce((s,l)=>s+l.g,0),count:ps.length+bs.reduce((s,l)=>s+l.q,0)};
 }
@@ -849,7 +881,7 @@ function evalPromo(code,accId,sub,welcome){
 const zoneOf=city=>S.settings.zones.find(z=>z.name===city);
 const isSet=v=>v!==null&&v!==undefined&&v!=='';
 function deliveryFee(city,sub,freeShip){
-  if(sub>=FREE_FROM||freeShip) return 0;
+  if(freeBy(sub)||freeShip) return 0;
   const z=zoneOf(city); if(!z) return null;
   let f=null;
   if(isSet(z.fee)) f=+z.fee;
@@ -870,7 +902,7 @@ function pricing(accId,t,{promoCode='',fwUse=0}={}){
   const max=accId&&fwAllowed?maxUsable(accId,t.sub-welcome-promoDisc):0;
   const fw=Math.min(fwUse||0,max);
   const fwDisc=fw/FW.BLOCK*FW.BLOCK_VALUE;
-  const free=t.sub>=FREE_FROM || !!pr?.freeShip;
+  const free=freeBy(t.sub) || !!pr?.freeShip;
   const after=t.sub-welcome-promoDisc-fwDisc;
   return {welcome,promo:pr,promoErr,promoDisc,fwAllowed,max,fw,fwDisc,free,after};
 }
@@ -908,7 +940,7 @@ function createOrder({accId,cart,date,address='',city='',cp='',phone='',pay='Esp
     lines:t.ps.map(l=>({label:`${l.p.name} · ${qtyLabel(l.p,l.g)}`,c:l.c})).concat(t.bs.map(l=>({label:`${l.q} × ${bName(l.b)}`,c:l.c}))),
     sub:t.sub,grams:t.grams,welcome:pz.welcome,promo:pz.promo?pz.promo.promo.code:'',promoDisc:pz.promoDisc,freeShip:!!pz.promo?.freeShip,
     fwUse,fwDisc,fee:feeCalc,refunded:0,status:'En attente',payment:'En attente',first:activeOrders(accId).length===0,
-    items:t.ps.map(l=>({id:l.p.id,name:l.p.name,unit:l.p.unit==='piece'?'piece':'kg',q:l.g,c:l.c})),baskets:t.bs.map(l=>({id:l.b.id,q:l.q})),
+    items:t.ps.map(l=>({id:l.p.pid,name:l.p.name,unit:l.p.unit==='piece'?'piece':'kg',q:l.g,c:l.c})),baskets:t.bs.map(l=>({id:l.b.id,q:l.q})),
     notes:String(notes||'').trim().slice(0,200),repl:REPL.includes(repl)?repl:REPL[2],email:a.email};
   S.orders.push(o);
   if(o.welcome) a.welcomeUsed=true;
@@ -1022,7 +1054,7 @@ function deleteAccount(accId){
 function reorder(o){
   if(!o?.items) return {ok:false,err:'Cette commande ne peut pas être recommandée.'};
   const skip=[]; let n=0;
-  o.items.forEach(it=>{ const p=prod(it.id); if(!p||p.visible===false||!catActive(p.cat)||p.out){ skip.push(it.name); return } if((p.unit==='piece')!==(it.unit==='piece')){ skip.push(it.name); return } S.cart.p[p.id]=it.q; n++ });
+  o.items.forEach(it=>{ const p=sprod(keyOf(it.id,it.unit)); if(!p||p.visible===false||!catActive(p.cat)||p.out){ skip.push(it.name); return } S.cart.p[p.id]=it.q; n++ });
   (o.baskets||[]).forEach(b=>{ if(bsk(b.id)){ S.cart.b[b.id]=b.q; n++ } });
   return {ok:true,n,skip};
 }
@@ -1118,14 +1150,17 @@ function crate(b,w=170){
 /* ================= PAGES DU SITE ================= */
 const V={};
 const H1=t=>`<h1 style="font-size:clamp(1.8rem,6vw,2.6rem)">${t}</h1>`;
-const visibleProducts=()=>S.products.filter(p=>p.visible!==false&&catActive(p.cat));
-function prodCard(p){
-  const inCart=S.cart.p[p.id]||0, g=inCart||S.pick[p.id]||defQty(p);
-  return `<article class="prod ${inCart?'in':''} ${p.out?'out':''}">
+const visibleProducts=()=>S.products.filter(p=>p.visible!==false&&catActive(p.cat)&&modesOf(p).length);
+function prodCard(bp){
+  const p=vprod(bp,curMode(bp)); if(!p) return '';
+  const inCart=S.cart.p[p.id]||0, g=inCart||S.pick[p.id]||defQty(p), any=modesOf(bp).some(u=>S.cart.p[keyOf(bp.id,u)]);
+  return `<article class="prod ${any?'in':''} ${p.out?'out':''}">
     <div class="ph" style="--pc:${p.color}">${shape(p)}<em>Illustration</em>${p.out?'<span class="outtag">Épuisé</span>':p.featured?'<span class="feat">En ce moment</span>':''}</div>
-    <div class="body"><span class="cat">${esc(catName(p.cat))}${p.sub?' · '+esc(p.sub):''}</span><h3>${esc(p.name)}</h3><span class="pk num">${eur(p.pk)} / ${unitTxt(p)} <span class="ex">EX.</span></span>
+    <div class="body"><span class="cat">${esc(catName(p.cat))}${p.sub?' · '+esc(p.sub):''}</span><h3>${esc(p.name)}</h3><span class="pk num">${priceTxt(bp)} <span class="ex">EX.</span></span>
       <span class="origin">Origine : ${p.origin?`<b>${esc(p.origin)}</b>`:'<i>à renseigner</i>'}</span></div>
     <div class="foot">${p.out?`<p class="small muted">Épuisé pour le moment. Revenez bientôt !</p>${inCart?`<button class="btn ghost sm" data-act="prem" data-id="${p.id}">Retirer du panier</button>`:''}</div>`:`
+      ${modeSwitch(bp,p.unit,'pmode')}
+      ${any&&!inCart?`<p class="small muted" style="margin:0">Déjà dans le panier : ${cartTxt(bp)}</p>`:''}
       ${qtyBox(p,g)}
       <div class="lineprice"><span class="muted">${inCart?'Dans le panier':'Prix'}</span><b class="num">${eur(linePrice(p,g))}</b></div>
       ${inCart?`<button class="btn ghost sm" data-act="prem" data-id="${p.id}">Retirer</button>`:`<button class="btn go sm" data-act="padd" data-id="${p.id}">Ajouter</button>`}
@@ -1153,7 +1188,7 @@ V.accueil=()=>{
     <ol class="steps">
       <li><h3>Choisissez vos produits</h3><p class="muted small">Fruits et légumes au poids, ou un de nos 8 paniers.</p></li>
       <li><h3>Réglez le poids</h3><p class="muted small">Par tranches de 100 g. Le prix se calcule tout seul.</p></li>
-      <li><h3>Commandez avant ${CUTOFF_H}h</h3><p class="muted small">À partir de ${eur(MIN_ORDER)} de produits. Livraison offerte dès ${eur(FREE_FROM)}.</p></li>
+      <li><h3>Commandez avant ${CUTOFF_H}h</h3><p class="muted small">${[MIN_ORDER>0?`À partir de ${eur(MIN_ORDER)} de produits.`:'',esc(tarifText())+'.',FREE_FROM>0?`Offerte dès ${eur(FREE_FROM)}.`:''].filter(Boolean).join(' ')}</p></li>
       <li><h3>Payez à la livraison</h3><p class="muted small">En espèces ou par carte, le lendemain chez vous.</p></li>
     </ol>
   </div>
@@ -1362,8 +1397,8 @@ function summaryRows(t,pz,city){
     ${pz.fwDisc?`<div class="sumrow disc"><span>Réduction Fruwies</span><span class="num">−${eur(pz.fwDisc)}</span></div>`:''}
     <div class="sumrow"><span>Quantité totale</span><span class="num">${weightTxt(t)}</span></div>
     ${(()=>{ const fee=pz.free?0:(city?deliveryFee(city,t.sub,false):null);
-      return `<div class="sumrow"><span>Livraison${city&&!pz.free?' · '+esc(city):''}</span><span>${pz.free?`<b class="good">Offerte${pz.promo?.freeShip&&t.sub<FREE_FROM?' (code promo)':''}</b>`:fee!=null?`<span class="num">${eur(fee)}</span>`:`<span class="muted">${city?'À confirmer':'Selon l\'adresse'}</span>`}</span></div>
-    ${!pz.free?`<p class="small muted">${tarifText()}. Offerte dès ${eur(FREE_FROM)} de produits : encore ${eur(FREE_FROM-t.sub)}.</p>`:''}
+      return `<div class="sumrow"><span>Livraison${city&&!pz.free?' · '+esc(city):''}</span><span>${pz.free?`<b class="good">Offerte${pz.promo?.freeShip&&!freeBy(t.sub)?' (code promo)':''}</b>`:fee!=null?`<span class="num">${eur(fee)}</span>`:`<span class="muted">${city?'À confirmer':'Selon l\'adresse'}</span>`}</span></div>
+    ${!pz.free?`<p class="small muted">${tarifText()}.${FREE_FROM>0?` Offerte dès ${eur(FREE_FROM)} de produits : encore ${eur(FREE_FROM-t.sub)}.`:''}</p>`:''}
     <div class="total"><span>${fee!=null?'Total à payer':'Produits à payer'}</span><span class="num">${eur(pz.after+(fee||0))}${fee==null?' + livraison':''}</span></div>` })()}
     <p class="small">Cette commande vous rapportera <span class="fw">${nfw(fwFromCents(pz.after))}</span> après livraison et paiement.</p>`;
 }
@@ -1491,11 +1526,11 @@ V.mentions=()=>`<div class="block legal">${legalHead('Mentions légales')}
   <h2>Propriété</h2><p>Les textes, logos, personnages et visuels FRUWA ne peuvent pas être réutilisés sans autorisation.</p></div>`;
 V.cgv=()=>`<div class="block legal">${legalHead('Conditions générales de vente')}
   <h2>1. Qui sommes-nous</h2><p>Les présentes conditions s'appliquent aux commandes passées sur le site et l'application FRUWA, édités par ${TODO('nom de l\'entrepreneur')} (voir les <a href="#mentions">mentions légales</a>).</p>
-  <h2>2. Commande</h2><ul><li>Un compte client est nécessaire pour commander.</li><li>Minimum de commande : ${eur(MIN_ORDER)} de produits.</li><li>Commande avant ${CUTOFF_H} h la veille pour une livraison le lendemain, dans la limite de ${CAPACITY} commandes par jour.</li><li>Les produits sont vendus au poids (par tranches de 100 g) ou à la pièce, selon le produit.</li></ul>
+  <h2>2. Commande</h2><ul><li>Un compte client est nécessaire pour commander.</li>${MIN_ORDER>0?`<li>Minimum de commande : ${eur(MIN_ORDER)} de produits.</li>`:''}<li>Commande avant ${CUTOFF_H} h la veille pour une livraison le lendemain, dans la limite de ${CAPACITY} commandes par jour.</li><li>Les produits sont vendus au poids (par tranches de 100 g) ou à la pièce, selon le produit.</li></ul>
   <h2>3. Prix</h2><p>Les prix sont indiqués en euros ${TODO('TTC, ou « TVA non applicable, art. 293 B du CGI »')}. Le prix payé est celui affiché au moment de la commande, pour le poids ou le nombre de pièces choisi.</p>
   <h2>4. Poids</h2><p>Vous payez le poids que vous avez choisi. FRUWA met toujours au moins ce poids. S'il y en a un peu plus à la préparation, c'est offert.</p>
   <h2>5. Produit manquant</h2><p>Si un produit n'est pas disponible, FRUWA suit le choix fait à la commande : remplacer par un produit proche, ne pas remplacer, ou vous appeler avant. ${TODO('Comment le prix est ajusté dans chaque cas')}</p>
-  <h2>6. Livraison</h2><ul><li>Zones livrées : ${ZONES.map(z=>esc(z[0])).join(', ')}.</li><li>${esc(tarifText())}. Livraison offerte dès ${eur(FREE_FROM)} de produits.</li><li>${TODO('Créneaux horaires, et ce qui se passe si le client est absent')}</li></ul>
+  <h2>6. Livraison</h2><ul><li>Zones livrées : ${ZONES.map(z=>esc(z[0])).join(', ')}.</li><li>${esc(tarifText())}.${FREE_FROM>0?` Livraison offerte dès ${eur(FREE_FROM)} de produits.`:''}</li><li>${TODO('Créneaux horaires, et ce qui se passe si le client est absent')}</li></ul>
   <h2>7. Paiement</h2><p>Le paiement se fait uniquement à la livraison, en espèces ou par carte bancaire sur le terminal du livreur.</p>
   <h2>8. Rétractation</h2><p>Le droit de rétractation ne s'applique pas aux denrées périssables, qui peuvent se détériorer rapidement (article L221-28 du Code de la consommation). ${TODO('Votre politique en cas de produit abîmé : délai pour le signaler, remboursement…')}</p>
   <h2>9. Programme FRUWIES et parrainage</h2><ul><li>1 € dépensé en produits = 1 Fruwie, arrondi à l'euro supérieur, crédité après livraison et paiement. Les frais de livraison ne rapportent pas de Fruwies.</li><li>100 Fruwies = 5 € de réduction sur les produits. Les Fruwies n'expirent pas.</li><li>Parrainage : 5 € de réduction sur la première commande du filleul ; 50 Fruwies pour le parrain quand cette commande est livrée et payée.</li></ul>
@@ -1544,14 +1579,14 @@ function daySelect(){ const ds=dayChoices(); if(!S.adDay||!ds.includes(S.adDay))
   return `<label class="f noprint" for="ad-day" style="max-width:320px">Jour de livraison<select id="ad-day" data-act="adDay">${ds.map(d=>{const n=S.orders.filter(o=>o.date===d&&o.status!=='Annulée').length;return `<option value="${d}" ${d===S.adDay?'selected':''}>${cap(fmtDate(fromIso(d)))} · ${n} commande${n>1?'s':''}</option>`}).join('')}</select></label>` }
 function purchaseList(day){
   const os=S.orders.filter(o=>o.date===day&&o.status!=='Annulée'), map={}, bmap={}, old=os.filter(o=>!o.items).length;
-  os.forEach(o=>{ (o.items||[]).forEach(it=>{ const k=it.id; (map[k]||(map[k]={id:k,name:it.name,unit:it.unit,q:0,n:0})); map[k].q+=it.q; map[k].n++ }); (o.baskets||[]).forEach(b=>{ bmap[b.id]=(bmap[b.id]||0)+b.q }) });
+  os.forEach(o=>{ (o.items||[]).forEach(it=>{ const k=keyOf(it.id,it.unit); (map[k]||(map[k]={id:it.id,name:it.name,unit:it.unit,q:0,n:0})); map[k].q+=it.q; map[k].n++ }); (o.baskets||[]).forEach(b=>{ bmap[b.id]=(bmap[b.id]||0)+b.q }) });
   const rows=Object.values(map).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
   return {os,rows,baskets:Object.entries(bmap).map(([id,q])=>({b:bsk(id),q})).filter(x=>x.b),old};
 }
 const qtyTxt=it=>it.unit==='piece'?`${it.q} pièce${it.q>1?'s':''}`:kg(it.q);
 function adAchats(){
   const day=(daySelect(), S.adDay), {os,rows,baskets,old}=purchaseList(day);
-  const cost=it=>{ const c=S.costs[it.id]; return c==null?null:(it.unit==='piece'?c*it.q:Math.round(c*it.q/1000)) }, tot=rows.reduce((s,it)=>s+(cost(it)||0),0), miss=rows.some(it=>cost(it)==null);
+  const cost=it=>{ const c=S.costs[keyOf(it.id,it.unit)]; return c==null?null:(it.unit==='piece'?c*it.q:Math.round(c*it.q/1000)) }, tot=rows.reduce((s,it)=>s+(cost(it)||0),0), miss=rows.some(it=>cost(it)==null);
   return `<p class="small muted noprint">Tout ce qu'il faut acheter chez vos fournisseurs pour les commandes du jour choisi, produit par produit. Les commandes annulées ne comptent pas.</p>
   ${daySelect()}
   <h2>Liste d'achats · ${cap(fmtDate(fromIso(day)))}</h2>
@@ -1614,6 +1649,7 @@ function adAvis(){
 }
 function adProduits(){
   return `<p class="small muted">Les prix d'achat sont rangés à part : seuls les administrateurs les voient, jamais les clients. Prix de vente : exemples. Origines : à saisir d'après vos fournisseurs.</p>
+    <p class="small"><b>Au poids et à la pièce :</b> un produit avec ses deux prix de vente laisse le client choisir. Laisse un prix vide pour ne pas vendre de cette façon.${(()=>{const n=S.products.filter(p=>!hasPc(p)).length, k=S.products.filter(p=>!hasKg(p)).length; return (n?` <span class="todo">${n} produit${n>1?'s':''} sans prix à la pièce</span>`:'')+(k?` <span class="todo">${k} produit${k>1?'s':''} sans prix au kilo</span>`:'')})()}</p>
     <datalist id="sublist">${[...new Set(Object.values(SUB).concat(S.products.map(p=>p.sub).filter(Boolean)))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <form class="panel" data-form="addProd" novalidate><h3>Ajouter un produit</h3><div class="grid3">
       <label class="f" for="np-name">Nom<input type="text" id="np-name" name="name" placeholder="Ex. Navets"></label>
@@ -1622,19 +1658,23 @@ function adProduits(){
       <label class="f" for="np-origin">Origine<input type="text" id="np-origin" name="origin" placeholder="Ex. France, Var"></label>
       <label class="f" for="np-shape">Visuel temporaire<select id="np-shape" name="shape"><option value="round">Rond</option><option value="oval">Ovale</option><option value="small">Petits fruits</option><option value="long">Allongé</option><option value="nut">Fruit sec</option><option value="olive">Olives</option><option value="grape">Grappe</option></select></label>
       <label class="f" for="np-color">Couleur du visuel<input type="color" id="np-color" name="color" value="#9C7650" style="height:46px;padding:4px;width:100%"></label>
-      <label class="f" for="np-unit">Vendu<select id="np-unit" name="unit"><option value="kg">au kilo</option><option value="piece">à la pièce</option></select></label>
-      <label class="f" for="np-buy">Prix d'achat (€)<input type="number" id="np-buy" name="buy" step="0.01" min="0"></label>
-      <label class="f" for="np-pk">Prix de vente (€ par kg ou par pièce)<input type="number" id="np-pk" name="pk" step="0.01" min="0"></label>
+      <label class="f" for="np-pk">Prix de vente au kilo (€)<input type="number" id="np-pk" name="pk" step="0.01" min="0" placeholder="vide = pas au poids"></label>
+      <label class="f" for="np-pp">Prix de vente à la pièce (€)<input type="number" id="np-pp" name="pp" step="0.01" min="0" placeholder="vide = pas à la pièce"></label>
+      <label class="f" for="np-buy">Prix d'achat au kilo (€)<input type="number" id="np-buy" name="buy" step="0.01" min="0"></label>
+      <label class="f" for="np-buyp">Prix d'achat à la pièce (€)<input type="number" id="np-buyp" name="buyp" step="0.01" min="0"></label>
     </div><div class="err" data-err aria-live="polite"></div><button class="btn green sm" type="submit" style="justify-self:start">Ajouter le produit</button></form>
-    <div class="tablewrap"><table><thead><tr><th>Produit</th><th>Catalogue</th><th>Sous-catégorie</th><th>Origine</th><th>Vendu</th><th>Achat €</th><th>Vente €</th><th>Marge brute</th><th>Visible</th><th>Épuisé</th><th>En avant</th><th></th></tr></thead><tbody>
-    ${S.products.map(p=>{const buy=S.costs[p.id], m=buy!=null?p.pk-buy:null;return `<tr><td>${esc(p.name)}</td>
+    <div class="tablewrap"><table><thead><tr><th>Produit</th><th>Catalogue</th><th>Sous-catégorie</th><th>Origine</th><th>Achat €/kg</th><th>Vente €/kg</th><th>Achat €/pièce</th><th>Vente €/pièce</th><th>Marge brute</th><th>Affiché d'abord</th><th>Visible</th><th>Épuisé</th><th>En avant</th><th></th></tr></thead><tbody>
+    ${S.products.map(p=>{const buy=S.costs[p.id], buyp=S.costs[p.id+PC], money=c=>c!=null?(c/100).toFixed(2):'', mg=(sell,b,u)=>sell>0&&b!=null?`${eur(sell-b)}/${u} · ${Math.round((sell-b)/sell*100)} %`:'';
+      const marg=[mg(p.pk,buy,'kg'),mg(p.pp,buyp,'pièce')].filter(Boolean).join('<br>');return `<tr><td>${esc(p.name)}</td>
       <td><select id="cat-${p.id}" data-act="pcat" data-id="${p.id}" aria-label="Catégorie ${esc(p.name)}">${cats().map(c=>`<option value="${c.id}" ${c.id===p.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select></td>
       <td><input type="text" list="sublist" id="sub-${p.id}" data-act="psub" data-id="${p.id}" value="${esc(p.sub)}" style="width:170px" aria-label="Sous-catégorie ${esc(p.name)}"></td>
       <td><input type="text" id="or-${p.id}" data-act="porigin" data-id="${p.id}" value="${esc(p.origin)}" placeholder="à renseigner" style="width:140px" aria-label="Origine ${esc(p.name)}"></td>
-      <td><select id="un-${p.id}" data-act="punit" data-id="${p.id}" aria-label="Vendu au kilo ou à la pièce"><option value="kg" ${!isPiece(p)?'selected':''}>au kilo</option><option value="piece" ${isPiece(p)?'selected':''}>à la pièce</option></select></td>
-      <td><input type="number" step="0.01" min="0" id="buy-${p.id}" data-act="pbuy" data-id="${p.id}" value="${buy!=null?(buy/100).toFixed(2):''}" placeholder="à saisir" aria-label="Prix d'achat ${esc(p.name)}"></td>
-      <td><input type="number" step="0.01" min="0" id="pk-${p.id}" data-act="ppk" data-id="${p.id}" value="${(p.pk/100).toFixed(2)}" aria-label="Prix de vente ${esc(p.name)}"></td>
-      <td class="num">${m==null?'<span class="muted">—</span>':`${eur(m)}/${unitTxt(p)} · ${p.pk?Math.round(m/p.pk*100):0} %`}</td>
+      <td><input type="number" step="0.01" min="0" id="buy-${p.id}" data-act="pbuy" data-id="${p.id}" value="${money(buy)}" placeholder="à saisir" aria-label="Prix d'achat au kilo ${esc(p.name)}"></td>
+      <td><input type="number" step="0.01" min="0" id="pk-${p.id}" data-act="ppk" data-id="${p.id}" value="${p.pk>0?money(p.pk):''}" placeholder="pas au poids" aria-label="Prix de vente au kilo ${esc(p.name)}"></td>
+      <td><input type="number" step="0.01" min="0" id="buyp-${p.id}" data-act="pbuy" data-id="${p.id}${PC}" value="${money(buyp)}" placeholder="à saisir" aria-label="Prix d'achat à la pièce ${esc(p.name)}"></td>
+      <td><input type="number" step="0.01" min="0" id="pp-${p.id}" data-act="ppp" data-id="${p.id}" value="${p.pp>0?money(p.pp):''}" placeholder="pas à la pièce" aria-label="Prix de vente à la pièce ${esc(p.name)}"></td>
+      <td class="num small">${marg||'<span class="muted">—</span>'}</td>
+      <td><select id="un-${p.id}" data-act="punit" data-id="${p.id}" aria-label="Mode affiché d'abord pour ${esc(p.name)}" ${modesOf(p).length<2?'disabled':''}><option value="kg" ${defMode(p)==='kg'?'selected':''}>au poids</option><option value="piece" ${defMode(p)==='piece'?'selected':''}>à la pièce</option></select></td>
       <td><input type="checkbox" id="vis-${p.id}" data-act="pvis" data-id="${p.id}" ${p.visible!==false?'checked':''} aria-label="Visible"></td>
       <td><input type="checkbox" id="out-${p.id}" data-act="pout" data-id="${p.id}" ${p.out?'checked':''} aria-label="Épuisé"></td>
       <td><input type="checkbox" id="fe-${p.id}" data-act="pfeat" data-id="${p.id}" ${p.featured?'checked':''} aria-label="Mis en avant sur l'accueil"></td>
@@ -1704,8 +1744,8 @@ function adReglages(){
   const s=S.settings;
   return `<form class="panel" data-form="settings" novalidate><h3>Règles de commande</h3>
     <div class="grid4">
-      <label class="f" for="st-min">Commande minimum (€)<input type="number" id="st-min" name="minOrder" step="0.5" min="0" value="${s.minOrder/100}"></label>
-      <label class="f" for="st-free">Livraison offerte dès (€)<input type="number" id="st-free" name="freeFrom" step="0.5" min="0" value="${s.freeFrom/100}"></label>
+      <label class="f" for="st-min">Commande minimum (€, 0 = aucun)<input type="number" id="st-min" name="minOrder" step="0.5" min="0" value="${s.minOrder/100}"></label>
+      <label class="f" for="st-free">Livraison offerte dès (€, 0 = jamais)<input type="number" id="st-free" name="freeFrom" step="0.5" min="0" value="${s.freeFrom/100}"></label>
       <label class="f" for="st-cut">Heure limite (la veille)<input type="number" id="st-cut" name="cutoff" step="1" min="0" max="23" value="${s.cutoff}"></label>
       <label class="f" for="st-cap">Commandes max par jour<input type="number" id="st-cap" name="capacity" step="1" min="1" value="${s.capacity}"></label>
     </div>
@@ -1723,7 +1763,7 @@ function adReglages(){
       <label class="f" for="st-max">Frais maximum (€, vide = aucun)<input type="number" id="st-max" name="maxFee" step="0.01" min="0" value="${s.maxFee>0?(s.maxFee/100).toFixed(2):''}" placeholder="aucun"></label>
       <label class="f" for="st-origin">Ville de départ<input type="text" id="st-origin" name="origin" value="${esc(s.origin)}"></label>
     </div>
-    <p class="small muted">${s.feeMode==='flat'?'Le tarif unique s\'applique à toutes les communes, sauf celles qui ont leur propre tarif fixe dans le tableau ci-dessous.':'Formule : prix de base + prix par km × distance routière (aller simple). Une commune avec un tarif fixe ignore la formule.'} La livraison reste offerte dès ${eur(s.freeFrom)} de produits.</p>
+    <p class="small muted">${s.feeMode==='flat'?'Le tarif unique s\'applique à toutes les communes, sauf celles qui ont leur propre tarif fixe dans le tableau ci-dessous.':'Formule : prix de base + prix par km × distance routière (aller simple). Une commune avec un tarif fixe ignore la formule.'} ${s.freeFrom>0?`La livraison reste offerte dès ${eur(s.freeFrom)} de produits.`:'Livraison jamais offerte d\'office (sauf code promo).'}</p>
     <div class="err" data-err aria-live="polite"></div>
     <button class="btn green sm" type="submit" style="justify-self:start">Enregistrer les règles et les tarifs</button></form>
   <div class="panel"><h3>Zones de livraison</h3>
@@ -1756,7 +1796,7 @@ async function staffLogin(email,pw){
   S.staffSession=m.id; return {ok:true,s:m};
 }
 function logOrder(o,text){ (o.log||(o.log=[])).push({at:new Date().toISOString(),by:staffMe()?.name||'Administration',text}) }
-function amountDue(o){ const prodDue=paidProducts(o)-o.refunded, free=o.sub>=FREE_FROM||o.freeShip, fee=free?0:(o.fee??null); return {prod:prodDue,fee,total:prodDue+(fee||0)} }
+function amountDue(o){ const prodDue=paidProducts(o)-o.refunded, free=freeBy(o.sub)||o.freeShip, fee=free?0:(o.fee??null); return {prod:prodDue,fee,total:prodDue+(fee||0)} }
 function ticketHTML(o){
   const c=acct(o.acc), d=amountDue(o), done=o.payment==='Confirmé';
   const row=(l,v,cls='')=>`<div class="tk-row ${cls}"><span>${l}</span><span>${v}</span></div>`;
@@ -1887,17 +1927,17 @@ AV.home=()=>{ const a=me(), d=deliveryDates()[0], fav=a&&S.fav[a.id];
   <div class="ap-tiles">${activeCats().map(c=>{const p=visibleProducts().find(x=>x.cat===c.id);return `<button class="ap-tile" data-act="a-cat" data-id="${c.id}">${p?shape(p,48):''}${esc(c.name)}</button>`}).join('')}<button class="ap-tile" data-act="a-tab" data-id="fruwies"><svg viewBox="0 0 100 100" width="34" height="34" aria-hidden="true"><circle cx="50" cy="54" r="30" fill="var(--orange)"/><path d="M50 24c4-9 12-12 19-11-2 8-9 13-19 11z" fill="#3E8E41"/></svg>Fruwies</button></div>
   ${a?`<button class="ap-fw" data-act="a-tab" data-id="fruwies"><span><span class="small muted">Mes Fruwies</span><br><b class="num">${nfw(balance(a.id))}</b></span><span style="font-weight:700">= ${eur(valueOf(Math.max(0,balance(a.id))))} ›</span></button>`:`<button class="ap-btn green" data-act="a-tab" data-id="account">Se connecter ou créer un compte</button>`}
   ${fav?`<div class="ap-card"><b>Mon panier favori</b><span class="small muted">${linesFrom(fav).ps.map(l=>esc(l.p.name)).join(', ')}</span><button class="ap-btn ghost" data-act="favOrder">Le recommander</button></div>`:''}
-  ${(()=>{const hl=visibleProducts().filter(p=>p.featured&&!p.out);return hl.length?`<div class="ap-sec"><h3>En ce moment</h3></div><div class="ap-hs">${hl.map(p=>`<button class="ap-mini" data-act="a-open" data-id="${p.id}"><div class="ph" style="--pc:${p.color}">${shape(p,72)}</div><b>${esc(p.name)}</b><span class="num">${eur(p.pk)}/${unitTxt(p)}</span></button>`).join('')}</div>`:''})()}
+  ${(()=>{const hl=visibleProducts().filter(p=>p.featured&&!p.out);return hl.length?`<div class="ap-sec"><h3>En ce moment</h3></div><div class="ap-hs">${hl.map(p=>`<button class="ap-mini" data-act="a-open" data-id="${p.id}"><div class="ph" style="--pc:${p.color}">${shape(p,72)}</div><b>${esc(p.name)}</b><span class="num">${priceShort(p)}</span></button>`).join('')}</div>`:''})()}
   <div class="ap-sec"><h3>Nos produits</h3><button data-act="a-tab" data-id="shop">Tout voir</button></div>
-  <div class="ap-hs">${visibleProducts().slice(0,10).map(p=>`<button class="ap-mini" data-act="a-open" data-id="${p.id}"><div class="ph" style="--pc:${p.color}">${shape(p,72)}</div><b>${esc(p.name)}</b><span class="num">${eur(p.pk)}/${unitTxt(p)}</span></button>`).join('')}</div>`};
+  <div class="ap-hs">${visibleProducts().slice(0,10).map(p=>`<button class="ap-mini" data-act="a-open" data-id="${p.id}"><div class="ph" style="--pc:${p.color}">${shape(p,72)}</div><b>${esc(p.name)}</b><span class="num">${priceShort(p)}</span></button>`).join('')}</div>`};
 AV.shop=()=>{ const A=AP(); if(!catActive(A.cat)) A.cat=activeCats()[0]?.id||''; const q=norm(A.q), subs=[...new Set(visibleProducts().filter(p=>p.cat===A.cat&&p.sub).map(p=>p.sub))];
   const list=visibleProducts().filter(p=>q?norm(p.name+' '+p.sub+' '+(p.origin||'')).includes(q):(p.cat===A.cat&&(!A.sub||p.sub===A.sub)));
   return `<h2 style="font-size:1.6rem">Boutique</h2>
   <label class="ap-search">${aicon('search',18)}<input id="ap-q" type="search" placeholder="Rechercher" value="${esc(A.q)}" aria-label="Rechercher"></label>
   ${q?'':`<div class="ap-chips">${activeCats().map(c=>`<button data-act="a-cat" data-id="${c.id}" aria-pressed="${A.cat===c.id}" style="font-size:.9rem;padding:7px 14px">${esc(c.name)}</button>`).join('')}</div>
   <div class="ap-chips"><button data-act="a-sub" data-id="" aria-pressed="${!A.sub}">Tout</button>${subs.map(s=>`<button data-act="a-sub" data-id="${esc(s)}" aria-pressed="${A.sub===s}">${esc(s)}</button>`).join('')}</div>`}
-  <div id="ap-list" class="ap-grid">${list.map(p=>`<div class="ap-card2 ${p.out?'out':''}" data-act="a-open" data-id="${p.id}"><div class="ph" style="--pc:${p.color}">${shape(p,86)}</div><small>${esc(p.sub)}${p.origin?' · '+esc(p.origin):''}</small><b>${esc(p.name)}</b>
-    <div class="pr"><span class="price num">${p.out?'Épuisé':`${eur(p.pk)}<i>/${unitTxt(p)}</i>`}</span>${p.out?'':S.cart.p[p.id]?`<button class="ap-plus in" data-act="a-open" data-id="${p.id}">${qtyLabel(p,S.cart.p[p.id])}</button>`:`<button class="ap-plus" data-act="a-open" data-id="${p.id}" aria-label="Ajouter ${esc(p.name)}">+</button>`}</div></div>`).join('')||'<p class="muted">Aucun produit trouvé.</p>'}</div>`};
+  <div id="ap-list" class="ap-grid">${list.map(p=>`<div class="ap-card2 ${p.out?'out':''}" data-act="a-open" data-id="${p.id}"><div class="ph" style="--pc:${p.color}">${shape(p,86)}</div><small>${esc(p.sub)}${p.origin?' · '+esc(p.origin):''}</small><b>${esc(p.name)}</b>${modesOf(p).length>1?'<small class="both">Au poids ou à la pièce</small>':''}
+    <div class="pr"><span class="price num">${p.out?'Épuisé':priceShort(p)}</span>${p.out?'':cartTxt(p)?`<button class="ap-plus in" data-act="a-open" data-id="${p.id}">${cartTxt(p)}</button>`:`<button class="ap-plus" data-act="a-open" data-id="${p.id}" aria-label="Ajouter ${esc(p.name)}">+</button>`}</div></div>`).join('')||'<p class="muted">Aucun produit trouvé.</p>'}</div>`};
 AV.cart=()=>{ const t=totals(); if(!t.count) return `<div style="text-align:center;display:grid;gap:12px;padding-top:40px"><h2>Panier vide</h2><p class="muted">Ajoutez des fruits et légumes au poids.</p><button class="ap-btn go" data-act="a-tab" data-id="shop">Voir la boutique</button></div>`;
   const pz=pricing(S.session,t,{promoCode:S.promoApplied});
   return `<h2 style="font-size:1.6rem">Mon panier</h2>
@@ -1996,12 +2036,12 @@ AV.pro=()=>{ const m=staffMe();
     <div class="ap-sec"><h3>Livraisons à faire</h3></div>
     ${tour.length?`<div class="ap-list">${tour.map(x=>`<button data-act="proOpen" data-id="${esc(x.id)}"><span><b>${esc(x.id)}</b> · ${esc(x.city)}<br><span class="small muted">${fmtDate(fromIso(x.date))} · ${esc(x.status)}</span></span><span>›</span></button>`).join('')}</div>`:'<p class="muted small">Aucune livraison en attente.</p>'}
     <p class="small muted">Maquette : seules les commandes passées dans ce navigateur apparaissent.</p>`};
-function appSheet(){ const A=AP(), p=prod(A.sheet); if(!p) return ''; const g=A.pick;
+function appSheet(){ const A=AP(), p=sprod(A.sheet); if(!p) return ''; const g=A.pick, bp=prod(p.pid);
   return `<div class="ap-shade" data-act="a-close"></div><div class="ap-sheet ${A.anim?'anim':''}" role="dialog" aria-label="${esc(p.name)}">
     <div class="grab"></div><div class="heroimg" style="--pc:${p.color}">${shape(p,110)}<em>Illustration</em></div>
     <div><span class="small" style="color:var(--green);font-weight:700;text-transform:uppercase;letter-spacing:.05em">${esc(catName(p.cat))} · ${esc(p.sub)}</span><h2 style="font-size:1.6rem">${esc(p.name)}</h2></div>
-    <div class="ap-facts"><div>${isPiece(p)?'Prix à la pièce':'Prix au kilo'}<b class="num">${eur(p.pk)}</b></div><div>Origine<b>${p.origin?esc(p.origin):'<i>à renseigner</i>'}</b></div></div>
-    ${p.out?`<p class="msg ko">Épuisé pour le moment. Revenez bientôt !</p>`:`${qtyBox(p,g,{cls:'ap-bigstep',dec:'a-dec',inc:'a-inc',act:'aqty',idp:'s'})}
+    <div class="ap-facts">${modesOf(bp).map(u=>`<div>${u==='piece'?'Prix à la pièce':'Prix au kilo'}<b class="num">${eur(u==='piece'?bp.pp:bp.pk)}</b></div>`).join('')}<div>Origine<b>${p.origin?esc(p.origin):'<i>à renseigner</i>'}</b></div></div>
+    ${p.out?`<p class="msg ko">Épuisé pour le moment. Revenez bientôt !</p>`:`${modeSwitch(bp,p.unit,'a-mode')}${qtyBox(p,g,{cls:'ap-bigstep',dec:'a-dec',inc:'a-inc',act:'aqty',idp:'s'})}
     <button class="ap-btn go" data-act="a-add">${S.cart.p[p.id]?'Mettre à jour':'Ajouter'} · ${eur(linePrice(p,g))}</button>`}
     ${S.cart.p[p.id]?'<button class="ap-btn ghost" data-act="a-remove">Retirer du panier</button>':''}
   </div>`}
@@ -2031,6 +2071,7 @@ function viewOf(){ const h=(location.hash||'#app').slice(1); if(h==='app') retur
   return [V[h]?h:'accueil',h] }
 function route(){}
 function render(keepScroll){
+  migrateAll();
   const [v,arg]=viewOf(); route.cur=v;
   const isApp=v==='app';
   document.body.classList.toggle('appmode',isApp);
@@ -2088,9 +2129,10 @@ document.addEventListener('click',async e=>{
   const a=e.target.closest('[data-act]'); if(!a || a.tagName==='SELECT' || (a.tagName==='INPUT')) return;
   const id=a.dataset.id, o=S.orders.find(x=>x.id===id), A=AP();
   switch(a.dataset.act){
-    case 'pinc': { const st=stepOf(prod(id)); if(S.cart.p[id]) S.cart.p[id]=Math.min(isPiece(prod(id))?99:50000,S.cart.p[id]+st); else S.pick[id]=(S.pick[id]||defQty(prod(id)))+st; break }
-    case 'pdec': { const st=stepOf(prod(id)); if(S.cart.p[id]) S.cart.p[id]=Math.max(st,S.cart.p[id]-st); else S.pick[id]=Math.max(st,(S.pick[id]||defQty(prod(id)))-st); break }
-    case 'padd': S.cart.p[id]=S.pick[id]||defQty(prod(id)); toast(`${prod(id).name} ajouté · ${qtyLabel(prod(id),S.cart.p[id])}`); break;
+    case 'pmode': S.mode={...(S.mode||{}),[id]:a.dataset.m==='piece'?'piece':'kg'}; break;
+    case 'pinc': { const sp=sprod(id); if(!sp) return; const st=stepOf(sp); if(S.cart.p[id]) S.cart.p[id]=Math.min(isPiece(sp)?99:50000,S.cart.p[id]+st); else S.pick[id]=(S.pick[id]||defQty(sp))+st; break }
+    case 'pdec': { const sp=sprod(id); if(!sp) return; const st=stepOf(sp); if(S.cart.p[id]) S.cart.p[id]=Math.max(st,S.cart.p[id]-st); else S.pick[id]=Math.max(st,(S.pick[id]||defQty(sp))-st); break }
+    case 'padd': { const sp=sprod(id); if(!sp) return; S.cart.p[id]=S.pick[id]||defQty(sp); toast(`${sp.name} ajouté · ${qtyLabel(sp,S.cart.p[id])}`); break }
     case 'prem': S.pick[id]=S.cart.p[id]; delete S.cart.p[id]; break;
     case 'binc': S.cart.b[id]=(S.cart.b[id]||0)+1; if(S.cart.b[id]===1) toast('Panier ajouté'); break;
     case 'bdec': S.cart.b[id]=Math.max(0,(S.cart.b[id]||0)-1); if(!S.cart.b[id]) delete S.cart.b[id]; break;
@@ -2129,7 +2171,7 @@ document.addEventListener('click',async e=>{
     case 'adminAcc': S.adminAcc=id; break;
     case 'adminTab': S.adminTab=id; S.confirmDel=null; break;
     case 'exportFw': copy([['N°','Date','Client','Type','Fruwies','Solde après','Commande','Motif','Par'],...S.ledger.map(t=>[t.id,t.date,acct(t.acc)?.name,t.type,t.delta,t.after,t.order||'',t.reason,t.by])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'Historique copié (CSV)'); return;
-    case 'pdel': if(S.confirmDel===id){ S.confirmDel=null; const p=prod(id); S.products=S.products.filter(x=>x.id!==id); delete S.cart.p[id]; render(true); if(await deleteDoc('products/'+id)) toast(`${p.name} supprimé`); save(); return } S.confirmDel=id; break;
+    case 'pdel': if(S.confirmDel===id){ S.confirmDel=null; const p=prod(id); S.products=S.products.filter(x=>x.id!==id); delete S.cart.p[id]; delete S.cart.p[id+PC]; render(true); if(await deleteDoc('products/'+id)) toast(`${p.name} supprimé`); save(); return } S.confirmDel=id; break;
     case 'promoDel': if(S.confirmDel==='promo:'+id){ S.confirmDel=null; S.promos=S.promos.filter(x=>x.code!==id); render(true); if(await deleteDoc('promos/'+id)) toast(`Code ${id} supprimé`); save(); return } S.confirmDel='promo:'+id; break;
     case 'zoneDel': S.settings.zones.splice(+id,1); applySettings(); render(true); if(await saveSettings()) toast('Zone retirée'); save(); return;
     case 'reset': { const keep={products:S.products,promos:S.promos,settings:S.settings,costs:S.costs,cats:S.cats,staff:S.staff,staffSession:S.staffSession,adminTab:S.adminTab}; try{localStorage.removeItem(KEY)}catch(_){ } S={...freshState(),...keep}; applySettings(); toast('Commandes et comptes de ce navigateur réinitialisés'); break }
@@ -2143,7 +2185,7 @@ document.addEventListener('click',async e=>{
     case 'catDel': { if(S.confirmDel!=='cat:'+id){ S.confirmDel='cat:'+id; break } S.confirmDel=null;
       if(S.cats.length<=1){ toast('Il faut garder au moins un catalogue.'); break }
       const c=S.cats.find(x=>x.id===id), gone=S.products.filter(p=>p.cat===id);
-      S.products=S.products.filter(p=>p.cat!==id); gone.forEach(p=>delete S.cart.p[p.id]); S.cats=S.cats.filter(x=>x.id!==id); render(true);
+      S.products=S.products.filter(p=>p.cat!==id); gone.forEach(p=>{ delete S.cart.p[p.id]; delete S.cart.p[p.id+PC] }); S.cats=S.cats.filter(x=>x.id!==id); render(true);
       for(const p of gone) await deleteDoc('products/'+p.id); await deleteDoc('categories/'+id); toast(`Catalogue « ${c.name} » supprimé${gone.length?` avec ${gone.length} produit${gone.length>1?'s':''}`:''}`); save(); render(true); return }
     case 'staffDel': { if(S.confirmDel!=='staff:'+id){ S.confirmDel='staff:'+id; break } S.confirmDel=null; const m=S.staff.find(x=>x.id===id);
       if(m.role==='admin' && S.staff.filter(x=>x.role==='admin').length<=1){ toast('Il faut garder au moins un administrateur.'); break }
@@ -2156,11 +2198,12 @@ document.addEventListener('click',async e=>{
     case 'a-theme': S.theme=id; applyTheme(); break;
     case 'theme-cycle': S.theme=document.body.classList.contains('night')?'day':'night'; applyTheme(); break;
     case 'a-sub': A.sub=id; break;
-    case 'a-open': A.sheet=id; A.pick=S.cart.p[id]||defQty(prod(id)); A.anim=true; break;
+    case 'a-open': { const bp=prod(baseId(id)); if(!bp||!modesOf(bp).length) return; const k=String(id).endsWith(PC)?id:keyOf(bp.id,curMode(bp)); A.sheet=k; A.pick=S.cart.p[k]||defQty(sprod(k)); A.anim=true; break }
+    case 'a-mode': { const u=a.dataset.m==='piece'?'piece':'kg', k=keyOf(id,u); if(!sprod(k)) return; S.mode={...(S.mode||{}),[id]:u}; A.sheet=k; A.pick=S.cart.p[k]||defQty(sprod(k)); A.anim=false; break }
     case 'a-close': A.sheet=null; break;
-    case 'a-inc': A.pick=Math.min(isPiece(prod(A.sheet))?99:50000,A.pick+stepOf(prod(A.sheet))); break;
-    case 'a-dec': A.pick=Math.max(stepOf(prod(A.sheet)),A.pick-stepOf(prod(A.sheet))); break;
-    case 'a-add': S.cart.p[A.sheet]=A.pick; appPush(`${prod(A.sheet).name} · ${qtyLabel(prod(A.sheet),A.pick)} dans votre panier`); A.sheet=null; break;
+    case 'a-inc': { const sp=sprod(A.sheet); if(!sp) return; A.pick=Math.min(isPiece(sp)?99:50000,A.pick+stepOf(sp)); break }
+    case 'a-dec': { const sp=sprod(A.sheet); if(!sp) return; A.pick=Math.max(stepOf(sp),A.pick-stepOf(sp)); break }
+    case 'a-add': { const sp=sprod(A.sheet); if(!sp) return; S.cart.p[A.sheet]=A.pick; appPush(`${sp.name} · ${qtyLabel(sp,A.pick)} dans votre panier`); A.sheet=null; break }
     case 'a-remove': delete S.cart.p[A.sheet]; A.sheet=null; break;
     default: return;
   }
@@ -2172,12 +2215,14 @@ document.addEventListener('change',async e=>{
   const prodWrite=async(msg)=>{ render(true); if(await saveProduct(p)) toast(msg); save() };
   switch(a.dataset.act){
     case 'pcat': p.cat=a.value; return prodWrite('Catégorie mise à jour');
-    case 'punit': p.unit=a.value; delete S.cart.p[id]; delete S.pick[id]; return prodWrite(a.value==='piece'?`${p.name} : vendu à la pièce`:`${p.name} : vendu au kilo`);
-    case 'qty': case 'aqty': { const r=parseQty(p,a.value); if(!r){ toast(isPiece(p)?'Tapez un nombre de pièces, par exemple 3.':'Tapez par exemple 1,5 kg ou 500 g.'); render(true); return }
+    case 'punit': p.unit=a.value==='piece'?'piece':'kg'; return prodWrite(`${p.name} : affiché d'abord ${p.unit==='piece'?'à la pièce':'au poids'}`);
+    case 'qty': case 'aqty': { const sp=sprod(id); if(!sp) return; const r=parseQty(sp,a.value); if(!r){ toast(isPiece(sp)?'Tapez un nombre de pièces, par exemple 3.':'Tapez par exemple 1,5 kg ou 500 g.'); render(true); return }
       if(a.dataset.act==='aqty') AP().pick=r.q; else if(S.cart.p[id]) S.cart.p[id]=r.q; else S.pick[id]=r.q; if(r.note) toast(r.note); break }
     case 'psub': p.sub=a.value.trim(); return prodWrite('Sous-catégorie mise à jour');
     case 'porigin': p.origin=a.value.trim(); return prodWrite('Origine mise à jour');
-    case 'ppk': { const v=Math.round(parseFloat(a.value)*100); if(!(v>0)){ toast('Prix invalide'); render(true); return } p.pk=v; return prodWrite(`Prix mis à jour : ${eur(v)}/${unitTxt(p)}, partout`) }
+    case 'ppk': case 'ppp': { const pc=a.dataset.act==='ppp', f=pc?'pp':'pk', other=pc?'pk':'pp', lbl=pc?'pièce':'kg';
+      if(a.value.trim()===''){ if(!(p[other]>0)){ toast('Il faut au moins un prix : au kilo ou à la pièce.'); render(true); return } p[f]=null; if(!modesOf(p).includes(p.unit)) p.unit=modesOf(p)[0]; return prodWrite(`${p.name} : plus vendu ${pc?'à la pièce':'au poids'}`) }
+      const v=Math.round(parseFloat(a.value.replace(',','.'))*100); if(!(v>0)){ toast('Prix invalide'); render(true); return } p[f]=v; return prodWrite(`Prix mis à jour : ${eur(v)}/${lbl}, partout`) }
     case 'pvis': p.visible=a.checked; return prodWrite(a.checked?'Produit visible':'Produit masqué');
     case 'pout': p.out=a.checked; return prodWrite(a.checked?`${p.name} : épuisé (plus commandable)`:`${p.name} : de nouveau disponible`);
     case 'pfeat': p.featured=a.checked; return prodWrite(a.checked?`${p.name} mis en avant sur l'accueil`:`${p.name} n'est plus mis en avant`);
@@ -2248,11 +2293,11 @@ document.addEventListener('submit',async e=>{
   if(form==='profile'){ const a=me(); if(!F('name')) return fail('Indiquez votre nom.'); if(F('phone').replace(/\D/g,'').length<10) return fail('Téléphone invalide.'); a.name=F('name'); a.phone=F('phone'); toast('Informations enregistrées'); save(); render(true); return }
   if(form==='addr'){ const cp=F('cp'), city=addrFromCp(cp); if(!F('address')) return fail('Indiquez l\'adresse.'); if(!city) return fail('Ce code postal n\'est pas dans notre zone de livraison.'); me().addresses.push({id:'ad'+Date.now().toString(36),address:F('address'),cp,city}); toast('Adresse ajoutée'); save(); render(true); return }
   if(form==='addProd'){
-    const name=F('name'), pk=Math.round(parseFloat(F('pk'))*100), buy=F('buy');
-    if(!name||!(pk>0)) return fail('Nom et prix de vente obligatoires.');
-    const id='p'+Date.now().toString(36), p={id,name,cat:F('cat'),unit:F('unit')==='piece'?'piece':'kg',sub:F('sub'),origin:F('origin'),pk,color:F('color')||'#9AA59C',shape:F('shape')||'round',visible:true,order:Math.max(0,...S.products.map(x=>x.order??0))+1};
-    S.products.push(p); if(buy!==''){ S.costs[id]=Math.round(parseFloat(buy)*100) }
-    render(true); const ok=await saveProduct(p); if(buy!=='') await saveCosts(); if(ok) toast(`${name} ajouté au site et à l'application`); save(); return;
+    const name=F('name'), cts=v=>{const n=Math.round(parseFloat(String(v).replace(',','.'))*100);return n>0?n:null}, pk=cts(F('pk')), pp=cts(F('pp')), buy=F('buy'), buyp=F('buyp');
+    if(!name||!(pk||pp)) return fail('Nom et au moins un prix de vente (au kilo ou à la pièce) obligatoires.');
+    const id='p'+Date.now().toString(36), p={id,name,cat:F('cat'),unit:pk?'kg':'piece',sub:F('sub'),origin:F('origin'),pk,pp,color:F('color')||'#9AA59C',shape:F('shape')||'round',visible:true,order:Math.max(0,...S.products.map(x=>x.order??0))+1};
+    S.products.push(p); if(buy!==''){ S.costs[id]=Math.round(parseFloat(buy)*100) } if(buyp!==''){ S.costs[id+PC]=Math.round(parseFloat(buyp)*100) }
+    render(true); const ok=await saveProduct(p); if(buy!==''||buyp!=='') await saveCosts(); if(ok) toast(`${name} ajouté au site et à l'application`); save(); return;
   }
   if(form==='addPromo'){
     const code=F('code').toUpperCase().replace(/\s+/g,''), type=F('type'), val=parseFloat(F('value'));
@@ -2289,7 +2334,7 @@ document.addEventListener('submit',async e=>{
   if(form==='adjust'){ const r=(typeof CL!=='undefined'&&CL.on)?await cloudAdjust(F('acc'),F('n'),F('r')):adminAdjust(F('acc'),F('n'),F('r')); if(!r.ok) return fail(r.err); S.adminAcc=F('acc'); save(); render(true); toast('Correction enregistrée'); return }
   if(form==='settings'){
     const cents=n=>Math.round(parseFloat(String(F(n)).replace(',','.'))*100);
-    const s={...S.settings,minOrder:cents('minOrder'),freeFrom:cents('freeFrom'),cutoff:parseInt(F('cutoff')),capacity:parseInt(F('capacity')),
+    const c0=n=>String(F(n)).trim()===''?0:cents(n), s={...S.settings,minOrder:c0('minOrder'),freeFrom:c0('freeFrom'),cutoff:parseInt(F('cutoff')),capacity:parseInt(F('capacity')),
       baseFee:cents('baseFee'),perKm:cents('perKm'),maxFee:F('maxFee')===''?0:cents('maxFee'),origin:F('origin')||'Hyères',
       feeMode:f.querySelector('[name=feeMode]:checked')?.value||'km',flatFee:F('flatFee')===''?null:cents('flatFee')};
     if(s.feeMode==='flat' && (s.flatFee==null || !(s.flatFee>=0))) return fail('Indiquez le montant du tarif unique.');
@@ -2322,7 +2367,7 @@ document.addEventListener('submit',async e=>{
     if(!addr) return errEl.textContent='Indiquez votre adresse.';
     const date=document.querySelector('[name=date]:checked'); if(!date) return errEl.textContent='Choisissez un jour de livraison.';
     const a=me(), city=g('co-city'), notes=($('#co-notes')?.value||'').trim(), repl=document.querySelector('[name=repl]:checked')?.value;
-    const r=createOrder({accId:a.id,cart:S.cart,date:date.value,address:addr,city,cp,phone:a.phone,pay:document.querySelector('[name=pay]:checked').value,fwUse:S.fwUse||0,promoCode:S.promoApplied,fee:totals().sub>=FREE_FROM?0:null,source:'site',notes,repl});
+    const r=createOrder({accId:a.id,cart:S.cart,date:date.value,address:addr,city,cp,phone:a.phone,pay:document.querySelector('[name=pay]:checked').value,fwUse:S.fwUse||0,promoCode:S.promoApplied,fee:freeBy(totals().sub)?0:null,source:'site',notes,repl});
     if(!r.ok) return errEl.textContent=r.err;
     if(typeof CL!=='undefined'&&CL.on && !(await cloudInsert(r.order))) toast('Commande enregistrée : elle sera envoyée dès que la connexion revient.');
     const ex=a.addresses.find(x=>x.address===addr&&x.cp===cp); if(ex) ex.notes=notes; else a.addresses.push({id:'ad'+Date.now().toString(36),address:addr,cp,city,notes});
