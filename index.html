@@ -2647,6 +2647,11 @@ function cloudPushDirty(){
     CL.sb.from('orders').update({status:o.status,data:o}).eq('id',o.rid).then(({error})=>{ if(error){ delete CL.sent[o.rid]; toast('Modification non enregistrée en ligne. Réessayez.') } else if(prev&&prev!==o.status) pushCall({action:'status',order_id:o.rid}) }) });
 }
 
+/* À chaque ouverture, l'appli repart de l'accueil (le panier est gardé) ; idem après 15 min en arrière-plan */
+(function(){ try{ const A=AP(); A.tab='home'; A.sheet=null; A.push=null }catch(e){} })();
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ hiddenAt=Date.now(); return }
+  if(hiddenAt&&Date.now()-hiddenAt>15*60*1000&&route.cur==='app'){ const A=AP(); A.tab='home'; A.sheet=null; A.push=null; render(false) } hiddenAt=0 });
 /* Raccourcis de l'icône (?tab=...) et pastille sur l'icône */
 (function(){ try{ const q=new URLSearchParams(location.search).get('tab'); if(q&&['home','shop','cart','fruwies','orders','account'].includes(q)){ AP().tab=q; AP().sheet=null; history.replaceState(null,'',location.pathname+'#app') } }catch(e){} })();
 function badgeClear(){ try{ navigator.clearAppBadge&&navigator.clearAppBadge().catch(()=>{}) }catch(e){} try{ window.caches&&caches.open('fruwa-badge').then(c=>c.delete('./badge-n')).catch(()=>{}) }catch(e){} }
