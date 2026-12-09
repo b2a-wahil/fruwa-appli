@@ -1,6 +1,6 @@
 // FRUWA · envoi des notifications (Supabase Edge Function « notify »)
 import webpush from "npm:web-push@3.6.7";
-import { createClient } from "npm:@supabase/supabase-js@2.119.1";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 // Seuls le site FRUWA et les applis iPhone/Android peuvent appeler cette fonction depuis un navigateur
 const ORIGINS = ["https://b2a-wahil.github.io", "capacitor://localhost", "https://localhost", "http://localhost"];
