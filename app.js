@@ -42,7 +42,7 @@ const DEFAULT_BASKETS = [
 /* Paniers : valeurs d'exemple ci-dessus, remplacées par ce que l'admin enregistre (Admin → Paniers, stocké dans les réglages). */
 let BASKETS = DEFAULT_BASKETS.map(b=>({...b}));
 const cleanBaskets=list=>(Array.isArray(list)?list:[]).filter(x=>x&&DEFAULT_BASKETS.some(d=>d.id===x.id)).map(x=>({id:x.id,pc:Math.max(0,Math.round(+x.pc||0)),kg:Math.max(0,Math.round((+x.kg||0)*10)/10),comp:String(x.comp||'').slice(0,300),visible:x.visible!==false,set:!!x.set}));
-const DEFAULT_SETTINGS = { open:true, minOrder:0, freeFrom:0, cutoff:21, capacity:10, baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
+const DEFAULT_SETTINGS = { open:true, minOrder:0, freeFrom:0, cutoff:21, capacity:10, dayCaps:[null,null,null,null,null,null,null], closed:[], baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
   zones:[{name:'Toulon',cps:['83000','83100','83200']},{name:'La Garde',cps:['83130']},{name:'La Valette-du-Var',cps:['83160']},{name:'La Crau',cps:['83260']},
     {name:'Solliès-Pont',cps:['83210']},{name:'La Farlède',cps:['83210']},{name:'Hyères',cps:['83400']},{name:'La Seyne-sur-Mer',cps:['83500']},
     {name:'Cuers',cps:['83390']},{name:'Le Pradet',cps:['83220']},{name:'Six-Fours-les-Plages',cps:['83140']}] };
@@ -132,7 +132,7 @@ async function saveCat(c){ return writeDoc('categories/'+c.id,{name:c.name,order
 async function saveAllCats(){ let ok=true; for(const c of S.cats) ok=(await saveCat(c))&&ok; return ok }
 async function saveCosts(){ return writeDoc('private/costs',{...S.costs}) }
 async function savePromo(pr){ const {code,...rest}=pr; return writeDoc('promos/'+code,rest) }
-async function saveSettings(){ const {open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings; return writeDoc('config/settings',{open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}) }
+async function saveSettings(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings; return writeDoc('config/settings',{open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}) }
 
 /* ================= OUTILS ================= */
 const $=s=>document.querySelector(s);
@@ -212,6 +212,14 @@ function qtyBox(p,q,{cls='stepper',dec='pdec',inc='pinc',act='qty',idp=''}={}){
   const lbl=isPiece(p)?'1 pièce':'100 g';
   return `<div class="${cls}" role="group" aria-label="Quantité de ${esc(p.name)}"><button data-act="${dec}" data-id="${p.id}" aria-label="Moins ${lbl}" ${q<=stepOf(p)?'disabled':''}>−</button><input class="qtyin num" type="text" inputmode="decimal" id="${idp}q-${p.id}" data-act="${act}" data-id="${p.id}" value="${qtyVal(p,q)}" aria-label="Quantité de ${esc(p.name)}, modifiable au clavier"><button data-act="${inc}" data-id="${p.id}" aria-label="Plus ${lbl}">+</button></div>`;
 }
+/* Limite de commandes : par jour de la semaine (vide = règle générale, 0 = pas de livraison) et jours fermés */
+const cleanDayCaps=a=>Array.from({length:7},(_,i)=>{ const v=Array.isArray(a)?a[i]:null; return v===null||v===undefined||v===''||!(+v>=0)?null:Math.floor(+v) });
+const cleanClosed=a=>[...new Set((Array.isArray(a)?a:[]).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))].sort().slice(-60);
+function capFor(d){ const k=typeof d==='string'?d:iso(d), day=fromIso(k).getDay(); if((S.settings.closed||[]).includes(k)) return 0;
+  const v=(S.settings.dayCaps||[])[day]; return v===null||v===undefined?CAPACITY:+v }
+const dayCount=d=>S.orders.filter(o=>o.date===(typeof d==='string'?d:iso(d))&&o.status!=='Annulée').length;
+const dayFull=d=>dayCount(d)>=capFor(d);
+const openDates=()=>deliveryDates().filter(d=>capFor(d)>0);
 function deliveryDates(){ const now=new Date(); const d=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12); d.setDate(d.getDate()+(now.getHours()<CUTOFF_H?1:2)); return Array.from({length:6},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return x}) }
 function toast(t){ const el=$('#toast'); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true,2600) }
 function zonesFor(cp){ return ZONES.filter(([,cps])=>cps.includes(cp)).map(([n])=>n) }
@@ -313,7 +321,8 @@ function createOrder({accId,cart,date,address='',city='',cp='',phone='',pay='Esp
   if(!t.count) return {ok:false,err:'Panier vide.'};
   const outs=t.ps.filter(l=>l.p.out).map(l=>l.p.name); if(outs.length) return {ok:false,err:`${outs.join(', ')} : épuisé pour le moment. Retirez-le du panier pour commander.`};
   if(t.sub<MIN_ORDER) return {ok:false,err:`Minimum ${eur(MIN_ORDER)} de produits.`};
-  if(S.orders.filter(o=>o.date===date&&o.status!=='Annulée').length>=CAPACITY) return {ok:false,err:'Ce jour est complet.'};
+  if(capFor(date)<=0) return {ok:false,err:'Pas de livraison ce jour-là. Choisissez un autre jour.'};
+  if(dayFull(date)) return {ok:false,err:'Ce jour est complet.'};
   fwUse=Math.floor(+fwUse||0);
   if(fwUse<0||fwUse%FW.BLOCK) return {ok:false,err:'Les Fruwies s\'utilisent par tranches de 100.'};
   if(fwUse>balance(accId)) return {ok:false,err:'Solde de Fruwies insuffisant.'};
@@ -854,7 +863,7 @@ V.commande=()=>{
   if(!a) return `<div class="block narrow">${H1('Connectez-vous pour commander')}<p class="muted">Votre panier est gardé. Le compte sert à suivre vos commandes et à gagner des Fruwies.</p>${authForms('o-')}</div>`;
   if(!S.settings.open) return `<div class="block">${H1('Commandes fermées')}<p class="msg ko">Les commandes sont fermées pour le moment. Revenez bientôt !</p></div>`;
   const pz=pricing(a.id,t,{promoCode:S.promoApplied,fwUse:S.fwUse||0});
-  const dates=deliveryDates(), ad=a.addresses[0]||{}, cp=S.cp||ad.cp||'', z=cp?zonesFor(cp):[], city=(z.includes(S.city)?S.city:z.includes(ad.city)?ad.city:z[0])||'';
+  const dates=openDates(), ad=a.addresses[0]||{}, cp=S.cp||ad.cp||'', z=cp?zonesFor(cp):[], city=(z.includes(S.city)?S.city:z.includes(ad.city)?ad.city:z[0])||'';
   const canCode=!a.referredBy && activeOrders(a.id).length===0;
   return `<div class="block">${H1('Valider ma commande')}
   <form class="two" id="checkout" novalidate>
@@ -869,13 +878,7 @@ V.commande=()=>{
         <label class="f" for="co-notes">Indications pour le livreur (facultatif)<textarea id="co-notes" rows="2" maxlength="200" placeholder="Code du portail, étage, interphone, « sonner fort »…">${esc(S.notes??ad.notes??'')}</textarea></label>
         <div id="co-cpMsg" aria-live="polite"></div>
       </fieldset>
-      <fieldset><legend>2. Jour de livraison</legend>
-        <p class="small muted">Préparation la veille, livraison le lendemain. Horaires des créneaux à définir. ${CAPACITY} commandes maximum par jour.</p>
-        <div class="choices" role="radiogroup" aria-label="Jour de livraison">${dates.map((d,i)=>{
-          const n=S.orders.filter(o=>o.date===iso(d)&&o.status!=='Annulée').length, full=n>=CAPACITY;
-          return `<label class="choice"><input type="radio" name="date" value="${iso(d)}" ${i===0&&!full?'checked':''} ${full?'disabled':''}><span><b>${cap(DAYS[d.getDay()])} ${d.getDate()}</b><small>${full?'Complet':'Créneau à définir'}</small></span></label>`}).join('')}</div>
-      </fieldset>
-      <fieldset><legend>3. Réductions</legend>
+      <fieldset><legend>2. Réductions</legend>
         <label class="f" for="o-promo">Code promo</label>${promoBox('o-',pz)}
         <p>Solde Fruwies : <span class="fw">${nfw(balance(a.id))}</span></p>
         ${pz.max>0?`<label class="f" for="co-fw">Utiliser mes Fruwies<select id="co-fw" data-act="fwUse">${Array.from({length:pz.max/FW.BLOCK+1},(_,k)=>k*FW.BLOCK).map(n=>`<option value="${n}" ${n===pz.fw?'selected':''}>${n?`${nfw(n)} = −${eur(valueOf(n))}`:'Ne pas utiliser'}</option>`).join('')}</select></label>`
@@ -883,14 +886,14 @@ V.commande=()=>{
         ${canCode?`<label class="f" for="co-code">Code de parrainage (première commande)<div class="row"><input type="text" id="co-code" placeholder="FRUWA-XXXX" value="${esc(S.refInput||'')}"><button class="btn ghost sm" type="button" data-act="applyCode">Appliquer</button></div></label><div id="co-codeMsg" aria-live="polite"></div>`:''}
         ${pz.welcome?`<p class="msg ok">Réduction de bienvenue de ${eur(pz.welcome)} appliquée (parrainage).</p>`:''}
       </fieldset>
-      <fieldset><legend>4. Paiement à la livraison</legend>
+      <fieldset><legend>3. Paiement à la livraison</legend>
         <div class="choices" role="radiogroup" aria-label="Moyen de paiement">
           <label class="choice"><input type="radio" name="pay" value="Espèces" checked><span><b>Espèces</b><small>Au livreur</small></span></label>
           <label class="choice"><input type="radio" name="pay" value="Carte (terminal)"><span><b>Carte bancaire</b><small>Terminal du livreur</small></span></label>
         </div>
         <p class="small muted">Vous payez le poids que vous avez choisi. Si nous en mettons un peu plus à la préparation, c'est offert !</p>
       </fieldset>
-      <fieldset><legend>5. Si un produit manque</legend>
+      <fieldset><legend>4. Si un produit manque</legend>
         <div class="choices" role="radiogroup" aria-label="Si un produit manque">${REPL.map((r,i)=>`<label class="choice"><input type="radio" name="repl" value="${esc(r)}" ${i===2?'checked':''}><span><b>${esc(r)}</b></span></label>`).join('')}</div>
       </fieldset>
     </div>
@@ -900,6 +903,12 @@ V.commande=()=>{
       ${t.bs.map(({b,q,c})=>`<div class="sumrow small"><span>${q} × ${bName(b)}</span><span class="num">${eur(c)}</span></div>`).join('')}
       ${summaryRows(t,pz,city)}
       <div id="co-fee" aria-live="polite"></div>
+        <fieldset class="co-day"><legend><b>Jour de livraison</b></legend>
+        <p class="small muted">Choisissez le jour où vous voulez être livré. Horaires des créneaux à définir.</p>
+        ${dates.length?'':'<p class="msg ko">Aucun jour de livraison disponible pour le moment.</p>'}<div class="choices" role="radiogroup" aria-label="Jour de livraison">${dates.map((d,i)=>{
+          const full=dayFull(d), first=dates.findIndex(x=>!dayFull(x));
+          return `<label class="choice"><input type="radio" name="date" value="${iso(d)}" ${i===first?'checked':''} ${full?'disabled':''}><span><b>${cap(DAYS[d.getDay()])} ${d.getDate()}</b>${full?'<small>Complet</small>':''}</span></label>`}).join('')}</div>
+      </fieldset>
       <div id="co-err" class="err" aria-live="polite"></div>
       <button class="btn go" type="submit">Valider la commande</button>
     </div>
@@ -938,7 +947,7 @@ V.mentions=()=>`<div class="block legal">${legalHead('Mentions légales')}
   <h2>Propriété</h2><p>Les textes, logos, personnages et visuels FRUWA ne peuvent pas être réutilisés sans autorisation.</p></div>`;
 V.cgv=()=>`<div class="block legal">${legalHead('Conditions générales de vente')}
   <h2>1. Qui sommes-nous</h2><p>Les présentes conditions s'appliquent aux commandes passées sur le site et l'application FRUWA, édités par ${TODO('nom de l\'entrepreneur')} (voir les <a href="#mentions">mentions légales</a>).</p>
-  <h2>2. Commande</h2><ul><li>Un compte client est nécessaire pour commander.</li>${MIN_ORDER>0?`<li>Minimum de commande : ${eur(MIN_ORDER)} de produits.</li>`:''}<li>Commande avant ${CUTOFF_H} h la veille pour une livraison le lendemain, dans la limite de ${CAPACITY} commandes par jour.</li><li>Les produits sont vendus au poids (par tranches de 100 g) ou à la pièce, selon le produit.</li></ul>
+  <h2>2. Commande</h2><ul><li>Un compte client est nécessaire pour commander.</li>${MIN_ORDER>0?`<li>Minimum de commande : ${eur(MIN_ORDER)} de produits.</li>`:''}<li>Commande avant ${CUTOFF_H} h la veille pour une livraison le lendemain (ou un jour suivant au choix), selon les jours de livraison proposés et dans la limite des places disponibles.</li><li>Les produits sont vendus au poids (par tranches de 100 g) ou à la pièce, selon le produit.</li></ul>
   <h2>3. Prix</h2><p>Les prix sont indiqués en euros ${TODO('TTC, ou « TVA non applicable, art. 293 B du CGI »')}. Le prix payé est celui affiché au moment de la commande, pour le poids ou le nombre de pièces choisi.</p>
   <h2>4. Poids</h2><p>Vous payez le poids que vous avez choisi. FRUWA met toujours au moins ce poids. S'il y en a un peu plus à la préparation, c'est offert.</p>
   <h2>5. Produit manquant</h2><p>Si un produit n'est pas disponible, FRUWA suit le choix fait à la commande : remplacer par un produit proche, ne pas remplacer, ou vous appeler avant. ${TODO('Comment le prix est ajusté dans chaque cas')}</p>
@@ -1178,6 +1187,9 @@ function adReglages(){
       <label class="f" for="st-cut">Heure limite (la veille)<input type="number" id="st-cut" name="cutoff" step="1" min="0" max="23" value="${s.cutoff}"></label>
       <label class="f" for="st-cap">Commandes max par jour<input type="number" id="st-cap" name="capacity" step="1" min="1" value="${s.capacity}"></label>
     </div>
+    <h3>Limite par jour de la semaine</h3>
+    <p class="small muted">Nombre de livraisons pour chaque jour : laisse vide pour la règle générale (${s.capacity}), mets <b>0</b> pour ne pas livrer ce jour-là (cours), ou un nombre plus grand pour livrer plus ce jour-là.</p>
+    <div class="grid4" style="grid-template-columns:repeat(auto-fill,minmax(88px,1fr))">${[1,2,3,4,5,6,0].map(i=>`<label class="f" for="st-dc${i}">${cap(DAYS[i])}<input type="number" id="st-dc${i}" name="dc${i}" step="1" min="0" inputmode="numeric" value="${(s.dayCaps||[])[i]??''}" placeholder="${s.capacity}"></label>`).join('')}</div>
     <h3>Tarifs de livraison</h3>
     <div class="choices" role="radiogroup" aria-label="Mode de calcul">
       <label class="choice"><input type="radio" name="feeMode" value="flat" data-act="feeMode" ${s.feeMode==='flat'?'checked':''}><span><b>Tarif unique</b><small>Le même prix partout</small></span></label>
@@ -1195,6 +1207,11 @@ function adReglages(){
     <p class="small muted">${s.feeMode==='flat'?'Le tarif unique s\'applique à toutes les communes, sauf celles qui ont leur propre tarif fixe dans le tableau ci-dessous.':'Formule : prix de base + prix par km × distance routière (aller simple). Une commune avec un tarif fixe ignore la formule.'} ${s.freeFrom>0?`La livraison reste offerte dès ${eur(s.freeFrom)} de produits.`:'Livraison jamais offerte d\'office (sauf code promo).'}</p>
     <div class="err" data-err aria-live="polite"></div>
     <button class="btn green sm" type="submit" style="justify-self:start">Enregistrer les règles et les tarifs</button></form>
+  <div class="panel"><h3>Jours sans livraison</h3>
+    <p class="small muted">Examens, vacances, journée chargée… Ces jours n'apparaissent plus aux clients. Les commandes déjà passées pour ce jour restent à livrer.</p>
+    <div class="row"><input type="date" id="st-closed" min="${iso(new Date())}" aria-label="Jour sans livraison"><button class="btn ghost sm" type="button" data-act="closedAdd">Fermer ce jour</button></div>
+    ${(s.closed||[]).filter(k=>k>=iso(new Date())).length?`<div style="display:flex;flex-wrap:wrap;gap:8px">${(s.closed||[]).filter(k=>k>=iso(new Date())).map(k=>`<span class="tag">${cap(fmtDate(fromIso(k)))} <button class="link small danger" data-act="closedDel" data-id="${esc(k)}" aria-label="Rouvrir le ${esc(fmtDate(fromIso(k)))}">✕</button></span>`).join('')}</div>`:'<p class="small muted">Aucun jour fermé.</p>'}
+  </div>
   <div class="panel"><h3>Zones de livraison</h3>
     <div class="tablewrap" style="border:0"><table><thead><tr><th>Commune</th><th>Codes postaux</th><th>${s.feeMode==='flat'?'Distance (non utilisée)':`Distance depuis ${esc(s.origin)} (km)`}</th><th>Tarif fixe (€)</th><th>Frais appliqués</th><th></th></tr></thead><tbody>
     ${s.zones.map((z,i)=>{const f=deliveryFee(z.name,0,false);return `<tr><td>${esc(z.name)}</td><td>${esc(z.cps.join(', '))}</td>
@@ -1353,7 +1370,7 @@ const APPICON={
 const aicon=(n,s=24)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${APPICON[n]}</svg>`;
 const AP=()=>S.app||(S.app={tab:'home',cat:'fruits',sub:'',q:'',sheet:null,pick:500});
 const AV={};
-AV.home=()=>{ const a=me(), d=deliveryDates()[0], fav=a&&S.fav[a.id];
+AV.home=()=>{ const a=me(), d=openDates()[0]||deliveryDates()[0], fav=a&&S.fav[a.id];
   return `<div class="ap-awning" aria-hidden="true"></div><div class="ap-top"><div><div class="ap-logo">FRU<span>WA</span><small class="bw"><i>by</i> BW</small></div><div class="ap-hand">${a?'Bonjour '+esc(a.name.split(' ')[0])+' !':'La fraîcheur chez vous.'}</div></div></div>
   <div class="ap-banner ${S.settings.open?'':'closed'}">${S.settings.open?`Commandez avant <b>${CUTOFF_H}h</b><br>Livré ${fmtDate(d)}`:'Commandes fermées pour le moment.'}</div>
   <button class="ap-search" data-act="a-tab" data-id="shop">${aicon('search',18)} Rechercher un fruit ou un légume</button>
@@ -1387,7 +1404,7 @@ AV.checkout=()=>{ const a=me(), t=totals();
   if(!a) return `<h2 style="font-size:1.4rem">Connectez-vous pour commander</h2><p class="small muted">Votre panier est gardé.</p>${authForms('ap-')}`;
   if(!t.count) return AV.cart();
   if(!S.settings.open) return `<p class="msg ko">Les commandes sont fermées pour le moment.</p>`;
-  const pz=pricing(a.id,t,{promoCode:S.promoApplied,fwUse:S.fwUse||0}), ad=a.addresses[0]||{}, dates=deliveryDates();
+  const pz=pricing(a.id,t,{promoCode:S.promoApplied,fwUse:S.fwUse||0}), ad=a.addresses[0]||{}, dates=openDates().slice(0,4), first=dates.findIndex(x=>!dayFull(x));
   const apSel=a.addresses.length?(S.apAddr||a.addresses[0].id):'new', apCity=apSel!=='new'?a.addresses.find(x=>x.id===apSel)?.city:'', apFee=pz.free?0:(apCity?deliveryFee(apCity,t.sub,false):null);
   return `<h2 style="font-size:1.4rem">Valider ma commande</h2>
   <form id="ap-checkout" data-form="appOrder" novalidate style="display:grid;gap:14px">
@@ -1395,7 +1412,6 @@ AV.checkout=()=>{ const a=me(), t=totals();
       ${a.addresses.length?`<select name="addr" id="ap-addr" data-act="apAddr" aria-label="Adresse">${a.addresses.map(x=>`<option value="${x.id}" ${x.id===apSel?'selected':''}>${esc(x.address)}, ${esc(x.cp)} ${esc(x.city)}</option>`).join('')}<option value="new" ${apSel==='new'?'selected':''}>Nouvelle adresse…</option></select>`:''}
       <div ${apSel!=='new'?'hidden':''} id="ap-newaddr" style="display:grid;gap:8px"><input type="text" name="address" id="ap-address" placeholder="Adresse" aria-label="Adresse"><input type="text" name="cp" id="ap-cp" placeholder="Code postal" inputmode="numeric" maxlength="5" aria-label="Code postal"></div>
       <input type="text" name="notes" id="ap-notes" maxlength="200" placeholder="Indications : code portail, étage…" value="${esc((apSel!=='new'&&a.addresses.find(x=>x.id===apSel)?.notes)||'')}" aria-label="Indications pour le livreur"></div>
-    <div class="ap-card"><b>Jour de livraison</b><div class="ap-chipsel">${dates.slice(0,4).map((d,i)=>{const full=S.orders.filter(o=>o.date===iso(d)&&o.status!=='Annulée').length>=CAPACITY;return `<label><input type="radio" name="date" value="${iso(d)}" ${i===0&&!full?'checked':''} ${full?'disabled':''}><span>${cap(DAYS[d.getDay()]).slice(0,3)}. ${d.getDate()}</span></label>`}).join('')}</div><span class="small muted">Créneau horaire à définir</span></div>
     <div class="ap-card"><b>Mes Fruwies · ${nfw(balance(a.id))}</b>
       ${pz.max>0?`<select id="ap-fw" data-act="fwUse" aria-label="Fruwies">${Array.from({length:pz.max/FW.BLOCK+1},(_,k)=>k*FW.BLOCK).map(n=>`<option value="${n}" ${n===pz.fw?'selected':''}>${n?`${n} Fruwies = −${eur(valueOf(n))}`:'Ne pas utiliser'}</option>`).join('')}</select>`:`<span class="small muted">${pz.fwAllowed?'100 Fruwies minimum.':'Code promo non cumulable.'}</span>`}</div>
     <div class="ap-card"><b>Si un produit manque</b><select name="repl" id="ap-repl" aria-label="Si un produit manque">${REPL.map((r,i)=>`<option ${i===2?'selected':''}>${esc(r)}</option>`).join('')}</select></div>
@@ -1405,6 +1421,7 @@ AV.checkout=()=>{ const a=me(), t=totals();
       <div><span>Livraison</span><span class="${apFee!=null?'num':'muted'}">${pz.free?'Offerte':apFee!=null?eur(apFee):'À confirmer'}</span></div>
       <div class="tot"><span>À payer à la livraison</span><span class="num">${eur(pz.after+(apFee||0))}${apFee==null?' + livr.':''}</span></div>
       <div class="small">+${fwFromCents(pz.after)} Fruwies après livraison</div></div>
+    <div class="ap-card"><b>Jour de livraison</b><div class="ap-chipsel">${dates.length?'':'<span class="msg ko">Aucun jour de livraison disponible pour le moment.</span>'}${dates.map((d,i)=>{const full=dayFull(d);return `<label><input type="radio" name="date" value="${iso(d)}" ${i===first?'checked':''} ${full?'disabled':''}><span>${cap(DAYS[d.getDay()]).slice(0,3)}. ${d.getDate()}</span></label>`}).join('')}</div><span class="small muted">Créneau horaire à définir</span></div>
     <div class="err" data-err aria-live="polite"></div>
     <button class="ap-btn go" type="submit">Confirmer la commande</button>
   </form>`};
@@ -1544,7 +1561,7 @@ function chrome(v){
   if(v==='panier'&&t.count){ btn.textContent=t.sub>=MIN_ORDER?`Commander · ${eur(t.sub)}`:`Minimum ${eur(MIN_ORDER)} de produits`; btn.href=t.sub>=MIN_ORDER?'#commande':'#produits' }
   else if(t.count){ btn.textContent=`Voir mon panier · ${eur(t.sub)}`; btn.href='#panier' }
   else { btn.textContent='Voir les produits'; btn.href='#produits' }
-  const now=new Date(), cut=new Date(now); cut.setHours(CUTOFF_H,0,0,0); const d=deliveryDates()[0];
+  const now=new Date(), cut=new Date(now); cut.setHours(CUTOFF_H,0,0,0); const d=openDates()[0]||deliveryDates()[0];
   $('#cutoffBar').classList.toggle('closed',!S.settings.open);
   $('#cutoff').innerHTML= !S.settings.open?'<b>Commandes fermées pour le moment.</b>' : now<cut ? (()=>{const m=Math.round((cut-now)/6e4);return `Commandez avant <b>${CUTOFF_H}h</b> (encore ${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}) pour être livré <b>${fmtDate(d)}</b>.`})()
     : `Commandes de ce soir livrées <b>${fmtDate(d)}</b>.`;
@@ -1584,6 +1601,10 @@ document.addEventListener('click',async e=>{
       if(typeof CL!=='undefined'&&CL.on&&CL.user&&CL.user.id===S.session){ a.disabled=true; const c=await cloudDeleteAccount(); a.disabled=false; if(!c.ok){ toast(c.err); save(); render(true); return } srv=true }
       const r=deleteAccount(S.session,srv); if(!result(r,'Votre compte a été supprimé.')) break; if(route.cur==='app') A.tab='home'; break }
     case 'cancelDel': S.confirmDel=null; break;
+    case 'closedAdd': { const v=$('#st-closed')?.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v||'')){ toast('Choisissez une date.'); return }
+      S.settings.closed=cleanClosed([...(S.settings.closed||[]).filter(k=>k>=iso(new Date())),v]); applySettings(); const n=dayCount(v);
+      if(await saveSettings()) toast(`${cap(fmtDate(fromIso(v)))} : pas de livraison${n?` (attention : ${n} commande${n>1?'s':''} déjà prévue${n>1?'s':''} ce jour-là)`:''}`); break }
+    case 'closedDel': S.settings.closed=(S.settings.closed||[]).filter(k=>k!==id); applySettings(); if(await saveSettings()) toast('Jour rouvert'); break;
     case 'reorder': { const r=reorder(o); if(!r.ok){ toast(r.err); return } toast(r.n?`${r.n} produit${r.n>1?'s':''} ajouté${r.n>1?'s':''} au panier${r.skip.length?` · indisponible : ${r.skip.join(', ')}`:''}`:`Ces produits ne sont plus disponibles : ${r.skip.join(', ')}`); if(route.cur==='app'){ if(r.n) A.tab='cart'; break } if(r.n){ save(); location.hash='#panier'; return } break }
     case 'rate': { const ro=S.orders.find(x=>x.id===id); if(!ro||ro.status!=='Livrée'){ toast('Vous pourrez donner votre avis après la livraison.'); return }
       const tv=document.getElementById('rvt-'+id); S.rvDraft=S.rvDraft||{}; S.rvDraft[id]={stars:+a.dataset.n,text:tv?tv.value:(ro.review?.text||'')}; render(true); return }
@@ -1792,11 +1813,11 @@ document.addEventListener('submit',async e=>{
   if(form==='adjust'){ const r=(typeof CL!=='undefined'&&CL.on)?await cloudAdjust(F('acc'),F('n'),F('r')):adminAdjust(F('acc'),F('n'),F('r')); if(!r.ok) return fail(r.err); S.adminAcc=F('acc'); save(); render(true); toast('Correction enregistrée'); return }
   if(form==='settings'){
     const cents=n=>Math.round(parseFloat(String(F(n)).replace(',','.'))*100);
-    const c0=n=>String(F(n)).trim()===''?0:cents(n), s={...S.settings,minOrder:c0('minOrder'),freeFrom:c0('freeFrom'),cutoff:parseInt(F('cutoff')),capacity:parseInt(F('capacity')),
+    const c0=n=>String(F(n)).trim()===''?0:cents(n), dc=[0,1,2,3,4,5,6].map(i=>String(F('dc'+i)).trim()), s={...S.settings,dayCaps:dc.map(v=>v===''?null:parseInt(v)),minOrder:c0('minOrder'),freeFrom:c0('freeFrom'),cutoff:parseInt(F('cutoff')),capacity:parseInt(F('capacity')),
       baseFee:cents('baseFee'),perKm:cents('perKm'),maxFee:F('maxFee')===''?0:cents('maxFee'),origin:F('origin')||'Hyères',
       feeMode:f.querySelector('[name=feeMode]:checked')?.value||'km',flatFee:F('flatFee')===''?null:cents('flatFee')};
     if(s.feeMode==='flat' && (s.flatFee==null || !(s.flatFee>=0))) return fail('Indiquez le montant du tarif unique.');
-    if([s.minOrder,s.freeFrom,s.cutoff,s.capacity,s.baseFee,s.perKm,s.maxFee].some(x=>!(x>=0))||(s.flatFee!=null&&!(s.flatFee>=0))||s.cutoff>23||s.capacity<1) return fail('Vérifiez les valeurs : elles doivent être des nombres positifs.');
+    if([s.minOrder,s.freeFrom,s.cutoff,s.capacity,s.baseFee,s.perKm,s.maxFee].some(x=>!(x>=0))||(s.flatFee!=null&&!(s.flatFee>=0))||s.cutoff>23||s.capacity<1||s.dayCaps.some(v=>v!==null&&!(v>=0))) return fail('Vérifiez les valeurs : elles doivent être des nombres positifs.');
     S.settings=s; applySettings(); render(true); if(await saveSettings()) toast('Règles enregistrées, sur le site et l\'application'); save(); return;
   }
   if(form==='addZone'){ const name=F('name'), cps=F('cps').split(/[,\s]+/).filter(Boolean);
@@ -1841,9 +1862,9 @@ document.addEventListener('submit',async e=>{
 var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:null,shopAt:null,shopBusy:false};
 /* Produits, catalogues, codes promo et réglages : une seule fiche en ligne (table shop), lue par tous,
    modifiée seulement par l'administrateur. Les prix d'achat sont à part (table shop_private, admin seulement). */
-function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings;
+function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings;
   return {products:S.products.map(p=>({...cleanProduct(p),id:p.id})),cats:S.cats.map(c=>({id:c.id,name:c.name,order:c.order??0,active:c.active!==false})),
-    promos:S.promos.map(x=>({...x})),settings:{open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}} }
+    promos:S.promos.map(x=>({...x})),settings:{open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}} }
 function applyShop(d){
   if(Array.isArray(d.products)&&d.products.length) S.products=d.products.map(x=>({...x})).sort((a,b)=>(a.order??999)-(b.order??999));
   if(Array.isArray(d.cats)&&d.cats.length) S.cats=d.cats.map(x=>({...x}));

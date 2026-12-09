@@ -71,3 +71,39 @@ select t_as('sanstel');
 select t_fail($$select t_order(('{"items":[{"id":"pomme","unit":"kg","q":1000}],"date":"' || t_date(2) || '","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"}')::jsonb)$$, 'numéro de téléphone', 'commande refusée sans numéro de téléphone');
 select t_ok(t_order(('{"items":[{"id":"pomme","unit":"kg","q":1000}],"date":"' || t_date(2) || '","address":"a","city":"Toulon","cp":"83000","phone":"06 22 33 44 55","pay":"Espèces"}')::jsonb)->'data'->>'phone' = '06 22 33 44 55', 'avec un numéro : commande acceptée, numéro enregistré pour le livreur');
 select t_as('postgres');
+
+\echo '== Limites par jour (cours) =='
+select t_as('postgres');
+insert into auth.users values ('00000000-0000-0000-0000-0000000000f4', 'cours@test.fr');
+insert into public.profiles(id, name, phone, data) values ('00000000-0000-0000-0000-0000000000f4', 'Cours', '0633333333', '{}');
+-- d1 : 0 (cours) ; d2 : 1 max ; d4 : 4 (plus que la règle générale de 2) ; d3 : fermé exceptionnellement
+create temp table t_d as select t_date(1)::date as d1, t_date(2)::date as d2, t_date(3)::date as d3, t_date(4)::date as d4;
+grant select on t_d to authenticated;
+delete from public.orders where data->>'date' in (select unnest(array[d1, d2, d3, d4])::text from t_d);
+update public.shop set data = jsonb_set(jsonb_set(data, '{settings,capacity}', '2'), '{settings,dayCaps}',
+  (select jsonb_agg(case when i = extract(dow from d1)::int then '0'::jsonb when i = extract(dow from d2)::int then '1'::jsonb
+                         when i = extract(dow from d4)::int then '4'::jsonb else 'null'::jsonb end order by i) from t_d, generate_series(0, 6) i))
+  where id = 1;
+update public.shop set data = jsonb_set(data, '{settings,closed}', (select jsonb_build_array(d3::text) from t_d)) where id = 1;
+create or replace function t_cmd(d date) returns jsonb language sql as $$
+  select t_order(('{"items":[{"id":"pomme","unit":"kg","q":1000}],"date":"' || d || '","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"}')::jsonb) $$;
+grant execute on function t_cmd(date) to authenticated;
+select t_as('cours');
+select t_fail('select t_cmd(d1) from t_d', 'Pas de livraison', 'jour à 0 (cours) : commande refusée');
+select t_ok((select (t_cmd(d2)->>'id') is not null from t_d), 'jour limité à 1 : la première commande passe');
+select t_fail('select t_cmd(d2) from t_d', 'complet', 'jour limité à 1 : la deuxième est refusée');
+select t_fail('select t_cmd(d3) from t_d', 'Pas de livraison', 'jour fermé (examen) : commande refusée');
+select t_as('postgres'); update public.orders set status = 'Annulée' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente';
+select t_as('cours');
+select t_ok((select count(*) from t_d, generate_series(1, 4) k where t_cmd(d4) ? 'id') = 4, 'jour à 4 (plus que la règle générale de 2) : 4 commandes acceptées');
+select t_as('postgres'); update public.orders set status = 'Annulée' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente';
+insert into public.orders(user_id, status, data) select '00000000-0000-0000-0000-0000000000f4', 'En attente', jsonb_build_object('date', d4::text, 'phone', '0600000000') from t_d, generate_series(1, 4);
+select t_as('cours');
+select t_fail('select t_cmd(d4) from t_d', 'complet', 'jour à 4 : la cinquième est refusée');
+select t_as('postgres');
+update public.shop set data = data #- '{settings,closed}' where id = 1;
+update public.orders set status = 'Annulée' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente';
+select t_as('cours');
+select t_ok((select (t_cmd(d3)->>'id') is not null from t_d), 'jour rouvert : commande acceptée');
+select t_as('postgres');
+\echo '== Limites par jour : tests passés =='
