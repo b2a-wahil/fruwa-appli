@@ -7,8 +7,6 @@ Liste gardée dans le dépôt pour ne rien oublier d'une session à l'autre.
       (zone de livraison, commande avant 21 h livrée le lendemain, paiement à la livraison,
       Fruwies, parrainage, annulation). À rédiger avec W : ne rien inventer.
 - [ ] **Bouton « Nous contacter »** (WhatsApp ou appel) : il faut le numéro pro de W.
-- [ ] **Chatbot** (plus tard, seulement si beaucoup de questions) : limité à la FAQ,
-      sinon il renvoie vers W. Service payant = accord de W avant.
 
 ## Avant l'App Store
 - [ ] Tester l'appli sur iPhone avec Xcode 26 (étapes dans `app-ios/LISEZMOI.md`).
