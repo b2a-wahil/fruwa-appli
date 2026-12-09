@@ -448,9 +448,9 @@ async function loginOnce({email,pw}){
 function logout(){ S.session=null; S.fwUse=0; S.promoApplied=''; S.promoInput='';
   if(typeof CL!=='undefined'&&CL.on){ const sb=CL.sb; (async()=>{ try{ const reg=await navigator.serviceWorker?.getRegistration(); const su=await reg?.pushManager?.getSubscription(); if(su) await sb.from('push_subs').delete().eq('endpoint',su.endpoint) }catch(e){} try{ await sb.auth.signOut() }catch(e){} })(); CL.user=null; CL.role=null; CL.profData=null; CL.sent={}; S.staffSession=null; S.orders=[] } }
 /* Suppression du compte : les données personnelles sont effacées. Les commandes restent (obligation comptable), sans nom ni coordonnées. */
-function deleteAccount(accId){
+function deleteAccount(accId,doneOnServer){
   const a=acct(accId); if(!a||a.deleted) return {ok:false,err:'Compte introuvable.'};
-  if(S.orders.some(o=>o.acc===accId&&o.status!=='Annulée'&&!(o.status==='Livrée'&&o.payment==='Confirmé'))) return {ok:false,err:'Vous avez une commande en cours : attendez sa livraison (ou annulez-la) avant de supprimer votre compte.'};
+  if(!doneOnServer&&S.orders.some(o=>o.acc===accId&&o.status!=='Annulée'&&!(o.status==='Livrée'&&o.payment==='Confirmé'))) return {ok:false,err:'Vous avez une commande en cours : attendez sa livraison (ou annulez-la) avant de supprimer votre compte.'};
   Object.assign(a,{name:'Compte supprimé',email:'',phone:'',pw:null,addresses:[],code:null,deleted:true,deletedAt:new Date().toISOString()});
   S.orders.filter(o=>o.acc===accId).forEach(o=>{ o.address='';o.phone='';o.notes='';o.email='';if(o.review) o.review.text='' });
   delete S.fav[accId]; S.notifs=S.notifs.filter(n=>n.acc!==accId); logout(); return {ok:true};
@@ -1574,7 +1574,9 @@ document.addEventListener('click',async e=>{
     case 'favOrder': S.cart=JSON.parse(JSON.stringify(S.fav[S.session])); toast('Panier favori ajouté à votre panier'); if(route.cur==='app'){ A.tab='cart'; break } save(); location.hash='#panier'; return;
     case 'favDel': delete S.fav[S.session]; break;
     case 'cookieOk': S.cookieOk=true; break;
-    case 'delAccount': if(S.confirmDel!=='account'){ S.confirmDel='account'; break } S.confirmDel=null; { const r=deleteAccount(S.session); if(!result(r,'Votre compte a été supprimé.')) break; if(route.cur==='app') A.tab='home'; break }
+    case 'delAccount': if(S.confirmDel!=='account'){ S.confirmDel='account'; break } S.confirmDel=null; { let srv=false;
+      if(typeof CL!=='undefined'&&CL.on&&CL.user&&CL.user.id===S.session){ a.disabled=true; const c=await cloudDeleteAccount(); a.disabled=false; if(!c.ok){ toast(c.err); save(); render(true); return } srv=true }
+      const r=deleteAccount(S.session,srv); if(!result(r,'Votre compte a été supprimé.')) break; if(route.cur==='app') A.tab='home'; break }
     case 'cancelDel': S.confirmDel=null; break;
     case 'reorder': { const r=reorder(o); if(!r.ok){ toast(r.err); return } toast(r.n?`${r.n} produit${r.n>1?'s':''} ajouté${r.n>1?'s':''} au panier${r.skip.length?` · indisponible : ${r.skip.join(', ')}`:''}`:`Ces produits ne sont plus disponibles : ${r.skip.join(', ')}`); if(route.cur==='app'){ if(r.n) A.tab='cart'; break } if(r.n){ save(); location.hash='#panier'; return } break }
     case 'rate': { const ro=S.orders.find(x=>x.id===id); if(!ro||ro.status!=='Livrée'){ toast('Vous pourrez donner votre avis après la livraison.'); return }
@@ -1924,6 +1926,12 @@ async function cloudShopPull(force){
   }catch(e){}
   finally{ CL.shopBusy=false }
 }
+/* « Supprimer mon compte » : le serveur supprime le compte de connexion et le profil, et garde les commandes sans coordonnées */
+async function cloudDeleteAccount(){
+  try{ const {error}=await CL.sb.rpc('delete_my_account'); if(!error) return {ok:true};
+    if(error.code==='PGRST202'||error.code==='42883') return {ok:false,err:'La suppression de compte n\'est pas encore activée. Écrivez-nous et nous supprimerons votre compte.'};
+    return {ok:false,err:isNetErr(error)?'Pas de connexion internet : réessayez.':cloudErr(error)} }
+  catch(e){ return {ok:false,err:'Pas de connexion internet : réessayez.'} } }
 async function cloudPromoCheck(code){
   try{ const {data,error}=await CL.sb.rpc('promo_check',{c:code,sub:totals().sub});
     if(error&&(error.code==='PGRST202'||error.code==='42883')) return {ok:true};   // base pas encore mise à jour : vérification dans l'appli
@@ -2007,12 +2015,14 @@ async function cloudInsert(o){
     if(isNetErr(e)){ o.cloudPending=true; return false }
     undoLocalOrder(o); save(); return {rejected:e?.code==='P0001'?e.message:cloudErr(e)} }
 }
+const GONE='compte-supprime';   // commandes gardées pour la comptabilité d'un client qui a supprimé son compte
 async function cloudPull(){
   if(!CL.on||!CL.user||CL.busy) return; CL.busy=true;
   try{
     for(const o of S.orders.filter(x=>x.cloudPending&&x.acc===CL.user.id)){ const r=await cloudInsert(o); if(r&&r.rejected){ notify(o.acc,`Votre commande du ${fmtDate(fromIso(o.date))} n'a pas pu être envoyée : ${r.rejected}`); toast(r.rejected) } }
     const {data,error}=await CL.sb.from('orders').select('*').order('id'); if(error) throw error;
-    const remote=data.map(row=>{ const o={...row.data}; o.rid=row.id; o.id='F-'+(1000+row.id); o.acc=row.user_id; o.status=row.status; delete o.cloudPending; return o });
+    const remote=data.map(row=>{ const o={...row.data}; o.rid=row.id; o.id='F-'+(1000+row.id); o.acc=row.user_id||GONE; o.status=row.status; delete o.cloudPending; return o });
+    if(remote.some(o=>o.acc===GONE)&&!acct(GONE)) S.accounts.push({id:GONE,name:'Compte supprimé',email:'',phone:'',pw:null,code:null,referredBy:null,welcomeUsed:true,addresses:[],deleted:true,created:''});
     const local=Object.fromEntries(S.orders.filter(o=>o.rid).map(o=>[o.rid,o]));
     // une modification de l'équipe pas encore envoyée garde la main
     const merged=remote.map(o=>{ const l=local[o.rid]; return (l && CL.role && CL.sent[o.rid]!==JSON.stringify(l) && CL.sent[o.rid]!==undefined)?l:o });

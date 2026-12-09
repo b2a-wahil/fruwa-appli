@@ -1,0 +1,48 @@
+-- Tests de « Supprimer mon compte » (lancés après securite-tests.sql, qui crée les outils t_as, t_ok…)
+\set ON_ERROR_STOP 1
+set client_min_messages = warning;
+\echo '== Suppression de compte =='
+select t_as('postgres');
+update public.shop set data = jsonb_set(jsonb_set(data, '{settings,capacity}', '100'), '{settings,open}', 'true') where id = 1;
+insert into auth.users values
+  ('00000000-0000-0000-0000-0000000000f1', 'filleul@test.fr'),
+  ('00000000-0000-0000-0000-0000000000f2', 'parrain2@test.fr');
+insert into public.profiles(id, name, phone, data) values
+  ('00000000-0000-0000-0000-0000000000f2', 'Parrain2', '0600000009', '{"code":"FRUWA-PPPP"}'),
+  ('00000000-0000-0000-0000-0000000000f1', 'Filleul', '0611111111',
+   '{"code":"FRUWA-FFFF","referredBy":"00000000-0000-0000-0000-0000000000f2","ref":"FRUWA-PPPP","addresses":[{"id":"x","address":"1 rue secrète"}]}');
+
+select t_as('filleul');
+select t_order(('{"items":[{"id":"pomme","unit":"kg","q":1000}],"date":"' || t_date(2) || '","address":"1 rue secrète","city":"Toulon","cp":"83000","phone":"0611111111","pay":"Espèces","notes":"code porte 1234"}')::jsonb);
+select t_fail('select public.delete_my_account()', 'commande en cours', 'refusé avec une commande en cours');
+
+select t_as('postgres');
+update public.orders set status = 'Livrée', data = data || '{"payment":"Confirmé"}' where user_id = '00000000-0000-0000-0000-0000000000f1';
+create temp table t_before as select public._fw_balance('00000000-0000-0000-0000-0000000000f2') as fw;
+grant select on t_before to authenticated;
+select t_ok((select fw from t_before) = 50, 'avant : le parrain a 50 Fruwies grâce au filleul');
+insert into public.reviews(order_id, user_id, stars, text)
+  select id, user_id, 5, 'Super, j''habite 1 rue secrète' from public.orders where user_id = '00000000-0000-0000-0000-0000000000f1';
+
+select t_as('anon');
+select t_fail('select public.delete_my_account()', 'permission denied', 'visiteur non connecté : refusé');
+select t_as('livreur');
+select t_fail('select public.delete_my_account()', 'équipe', 'compte de l''équipe : refusé');
+select t_as('autre');
+select t_ok((select count(*) from public.orders where user_id = '00000000-0000-0000-0000-0000000000f1') = 0, 'un autre client ne voit pas les commandes du filleul');
+
+select t_as('filleul');
+select public.delete_my_account();
+
+select t_as('postgres');
+select t_ok(not exists (select 1 from auth.users where email = 'filleul@test.fr'), 'compte de connexion supprimé');
+select t_ok(not exists (select 1 from public.profiles where name = 'Filleul'), 'profil (nom, téléphone, adresses) supprimé');
+select t_ok((select count(*) from public.orders where data->>'notes' = '' and data->>'address' = '' and data->>'phone' = '' and data->>'email' = ''
+             and user_id is null and status = 'Livrée' and (data->>'sub')::int > 0) = 1, 'commande gardée pour la comptabilité, sans coordonnées');
+select t_ok(not exists (select 1 from public.orders where data::text ilike '%secrète%' or data::text ilike '%0611111111%' or data::text ilike '%1234%'), 'plus aucune trace de l''adresse, du téléphone ni de la note');
+select t_ok(exists (select 1 from public.reviews where user_id is null and stars = 5 and text = ''), 'avis : texte effacé, note gardée');
+select t_ok(public._fw_balance('00000000-0000-0000-0000-0000000000f2') = (select fw from t_before), 'le parrain garde ses Fruwies');
+select t_as('parrain2');
+select t_ok(public.my_fruwies() = (select fw from t_before), 'solde du parrain inchangé vu par lui');
+select t_as('postgres');
+\echo '== Suppression de compte : tous les tests sont passés =='
