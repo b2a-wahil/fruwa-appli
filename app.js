@@ -185,6 +185,12 @@ const modeName=u=>u==='piece'?'À la pièce':'Au poids';
 const unitPriceTxt=v=>v.est?`≈ ${eur(v.pk)} / pièce (≈ ${v.pw} g)`:`${eur(v.pk)} / ${unitTxt(v)}`;
 const priceTxt=p=>modesOf(p).map(u=>unitPriceTxt(vprod(p,u))).join(' · ')||'Prix à venir';
 const EST_NOTE='Pesé à la livraison : vous payez le poids réel.';
+/* Produits à la pièce pesés à la livraison : le total est une estimation tant que le livreur n'a pas pesé */
+const estCart=t=>t.ps.filter(l=>l.p.est).map(l=>l.p.name);
+const estOrder=o=>(o.items||[]).filter(it=>it.est&&!(it.wr>0)).map(it=>it.name);
+const listFr=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' et '+a[a.length-1];
+function estBox(names,small){ if(!names.length) return '';
+  return `<p class="msg info est-note" style="margin:0${small?';font-size:.85rem':''}">⚖️ <b>Prix estimé.</b> ${esc(listFr([...new Set(names)]))} ${names.length>1?'sont pesés':'est pesé'} à la livraison : le montant final peut être un peu plus ou un peu moins élevé selon le poids réel.</p>` }
 const priceShort=p=>{ const v=vprod(p,defMode(p)); return v?`${eur(v.pk)}<i>/${unitTxt(v)}</i>`:'Prix à venir' };
 const cartTxt=p=>modesOf(p).filter(u=>S.cart.p[keyOf(p.id,u)]).map(u=>qtyLabel(vprod(p,u),S.cart.p[keyOf(p.id,u)])).join(' + ');
 function modeSwitch(p,cur,act){ const ms=modesOf(p); if(ms.length<2) return '';
@@ -490,7 +496,7 @@ function mailHTML(o){ const d=amountDue(o);
     <span class="small muted">À : ${esc(o.email||me()?.email||'')} · Objet : Votre commande FRUWA ${esc(o.id)}</span>
     <p>Bonjour ${esc((acct(o.acc)?.name||'').split(' ')[0])},</p><p>Merci pour votre commande ! Elle sera livrée <b>${fmtDate(fromIso(o.date))}</b> à ${esc(o.address)}, ${esc(o.cp||'')} ${esc(o.city)}.</p>
     ${o.lines.map(l=>`<div class="sumrow small"><span>${esc(l.label)}</span><span class="num">${eur(l.c)}</span></div>`).join('')}
-    <div class="sumrow"><b>À payer à la livraison (${esc(o.pay)})</b><b class="num">${d.fee==null?eur(d.prod)+' + livraison':eur(d.total)}</b></div>
+    <div class="sumrow"><b>À payer à la livraison (${esc(o.pay)})</b><b class="num">${estOrder(o).length?'≈ ':''}${d.fee==null?eur(d.prod)+' + livraison':eur(d.total)}</b></div>${estBox(estOrder(o),true)}
     <p class="small">Si un produit manque : ${esc(o.repl||'')}.${o.notes?` Vos indications : « ${esc(o.notes)} ».`:''}</p>
     <p class="small muted">Vous payez le poids que vous avez choisi. Si nous en mettons un peu plus, c'est offert. · FRUWA, la fraîcheur chez vous.</p></div></div>` }
 
@@ -820,7 +826,7 @@ function summaryRows(t,pz,city){
     ${(()=>{ const fee=pz.free?0:(city?deliveryFee(city,t.sub,false):null);
       return `<div class="sumrow"><span>Livraison${city&&!pz.free?' · '+esc(city):''}</span><span>${pz.free?`<b class="good">Offerte${pz.promo?.freeShip&&!freeBy(t.sub)?' (code promo)':''}</b>`:fee!=null?`<span class="num">${eur(fee)}</span>`:`<span class="muted">${city?'À confirmer':'Selon l\'adresse'}</span>`}</span></div>
     ${!pz.free?`<p class="small muted">${tarifText()}.${FREE_FROM>0?` Offerte dès ${eur(FREE_FROM)} de produits : encore ${eur(FREE_FROM-t.sub)}.`:''}</p>`:''}
-    <div class="total"><span>${fee!=null?'Total à payer':'Produits à payer'}</span><span class="num">${eur(pz.after+(fee||0))}${fee==null?' + livraison':''}</span></div>` })()}
+    <div class="total"><span>${fee!=null?'Total à payer':'Produits à payer'}${estCart(t).length?' (estimé)':''}</span><span class="num">${estCart(t).length?'≈ ':''}${eur(pz.after+(fee||0))}${fee==null?' + livraison':''}</span></div>${estBox(estCart(t))}` })()}
     <p class="small">Cette commande vous rapportera <span class="fw">${nfw(fwFromCents(pz.after))}</span> après livraison et paiement.</p>`;
 }
 function promoBox(prefix,pz){
@@ -928,7 +934,7 @@ V.confirmation=()=>{
       ${o.promoDisc?`<div class="sumrow disc"><span>Code ${esc(o.promo)}</span><span>−${eur(o.promoDisc)}</span></div>`:''}
       ${o.fwDisc?`<div class="sumrow disc"><span>Fruwies (${o.fwUse})</span><span>−${eur(o.fwDisc)}</span></div>`:''}
       ${(()=>{const d=amountDue(o);return `<div class="sumrow"><span>Livraison</span><span>${d.fee==null?'À confirmer':d.fee?eur(d.fee):'Offerte'}</span></div>
-      <div class="total"><span>À payer à la livraison (${esc(o.pay)})</span><span class="num">${d.fee==null?eur(d.prod)+' + livraison':eur(d.total)}</span></div>`})()}
+      <div class="total"><span>À payer à la livraison (${esc(o.pay)})</span><span class="num">${estOrder(o).length?'≈ ':''}${d.fee==null?eur(d.prod)+' + livraison':eur(d.total)}</span></div>${estBox(estOrder(o))}`})()}
       <p class="small">Vous gagnerez <span class="fw">${nfw(fwFromCents(paidProducts(o)))}</span> dès que la commande sera livrée et payée.</p>
     </div>
     <p class="msg ok">Un e-mail de confirmation a été envoyé à ${esc(o.email||me()?.email||'')}.</p>
@@ -1419,7 +1425,7 @@ AV.checkout=()=>{ const a=me(), t=totals();
     <div class="ap-sum"><div><span>Produits</span><span class="num">${eur(t.sub)}</span></div>
       ${pz.welcome?`<div class="disc"><span>Bienvenue</span><span>−${eur(pz.welcome)}</span></div>`:''}${pz.promoDisc?`<div class="disc"><span>Code ${esc(pz.promo.promo.code)}</span><span>−${eur(pz.promoDisc)}</span></div>`:''}${pz.fwDisc?`<div class="disc"><span>Fruwies</span><span>−${eur(pz.fwDisc)}</span></div>`:''}
       <div><span>Livraison</span><span class="${apFee!=null?'num':'muted'}">${pz.free?'Offerte':apFee!=null?eur(apFee):'À confirmer'}</span></div>
-      <div class="tot"><span>À payer à la livraison</span><span class="num">${eur(pz.after+(apFee||0))}${apFee==null?' + livr.':''}</span></div>
+      <div class="tot"><span>À payer à la livraison</span><span class="num">${estCart(t).length?'≈ ':''}${eur(pz.after+(apFee||0))}${apFee==null?' + livr.':''}</span></div>${estBox(estCart(t),true)}
       <div class="small">+${fwFromCents(pz.after)} Fruwies après livraison</div></div>
     <div class="ap-card"><b>Jour de livraison</b><div class="ap-chipsel">${dates.length?'':'<span class="msg ko">Aucun jour de livraison disponible pour le moment.</span>'}${dates.map((d,i)=>{const full=dayFull(d);return `<label><input type="radio" name="date" value="${iso(d)}" ${i===first?'checked':''} ${full?'disabled':''}><span>${cap(DAYS[d.getDay()]).slice(0,3)}. ${d.getDate()}</span></label>`}).join('')}</div><span class="small muted">Créneau horaire à définir</span></div>
     <div class="err" data-err aria-live="polite"></div>
@@ -1430,7 +1436,7 @@ AV.orders=()=>{ const a=me(); if(!a) return `<p class="muted">Connectez-vous pou
   if(!os.length) return `<h2 style="font-size:1.6rem">Mes commandes</h2><p class="muted">Aucune commande pour l'instant.</p><button class="ap-btn go" data-act="a-tab" data-id="shop">Commander</button>`;
   const o=os[0], idx=o.status==='Annulée'?-1:STATUSES.indexOf(o.status);
   return `<h2 style="font-size:1.6rem">Mes commandes</h2>
-  <div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(o.id)}</b><span class="small muted">${o.source==='app'?'via l\'application':'via le site'}</span></div><span>Livraison ${fmtDate(fromIso(o.date))}</span>
+  <div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(o.id)}</b><span class="small muted">${o.source==='app'?'via l\'application':'via le site'}</span></div><span>Livraison ${fmtDate(fromIso(o.date))}</span>${o.status!=='Annulée'?estBox(estOrder(o),true):''}
     ${o.status==='Annulée'?'<p class="msg ko">Commande annulée</p>':`<ol class="ap-timeline">${STATUSES.map((s,i)=>`<li class="${i<idx||(i===idx&&s==='Livrée')?'done':i===idx?'now':''}"><span><b>${s==='En attente'?'Commande reçue':s}</b>${s==='Livrée'&&o.payment==='Confirmé'?'<br><small class="muted">Payée · Fruwies crédités</small>':''}</span></li>`).join('')}</ol>`}
     <span class="small muted">Le statut est mis à jour par FRUWA depuis l'administration.</span>
     ${o.status==='Livrée'?`<span class="small"><b>Votre avis</b></span>${reviewBox(o)}`:''}
