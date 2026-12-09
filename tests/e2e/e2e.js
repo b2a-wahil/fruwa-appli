@@ -77,6 +77,8 @@ const q=(sql,v)=>pool.query(sql,v).then(r=>r.rows);
   await pa.fill('[data-form=staffLogin] [name=email]','admin@test.fr'); await pa.fill('[data-form=staffLogin] [name=pw]','test1234');
   await pa.click('[data-form=staffLogin] [type=submit]'); await pa.waitForTimeout(1000);
   ok(await pa.evaluate(()=>CL.role==='admin'&&S.promos.some(p=>p.code==='FRUWAETU83')),'l\'administrateur voit les codes promo (table protégée)');
+  ok(await pa.evaluate(()=>{ const o=S.orders.find(x=>x.rid); const old=o.phone; o.phone='06 12 34 56 78'; const h=adCommandes()+ticketHTML(o)+adTournee(); o.phone='"><img src=x onerror=alert(1)>'; const bad=adCommandes(); o.phone=old;
+    return (h.match(/href="tel:0612345678"/g)||[]).length>=3 && !bad.includes('<img src=x') }),'l\'administrateur voit le téléphone du client, cliquable pour l\'appeler (commandes, ticket, tournée)');
   await pa.evaluate(async()=>{ const pr={code:'NOEL',type:'amount',value:300,min:0,start:'',end:'',maxUses:0,perClient:1,firstOrder:false,cumul:true,active:true,note:'',created:''}; S.promos.push(pr); await savePromo(pr) });
   await pa.waitForTimeout(500);
   const pm=await q(`select code from public.promos order by code`), shopHasPromos=(await q(`select data ? 'promos' h from public.shop`))[0].h;

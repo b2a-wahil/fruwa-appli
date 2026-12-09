@@ -972,12 +972,15 @@ V.admin=()=>{
     </div>${adminTabs()}`;
   return `<div class="block">${head}${({commandes:adCommandes,livraisons:proTool,achats:adAchats,tournee:adTournee,recettes:adRecettes,avis:adAvis,catalogues:adCatalogues,produits:adProduits,paniers:adPaniers,promos:adPromos,clients:adClients,equipe:adEquipe,reglages:adReglages}[S.adminTab]||adCommandes)()}</div>`;
 };
+/* Téléphone du client, cliquable pour l'appeler (celui de la commande, sinon celui du compte) */
+function telLink(o){ const t=String(o?.phone||acct(o?.acc)?.phone||'').trim(); if(!t) return '<span class="muted">pas de numéro</span>';
+  return `<a href="tel:${esc(t.replace(/[^0-9+]/g,''))}" aria-label="Appeler ${esc(t)}">📞 ${esc(t)}</a>` }
 function adCommandes(){
   return `<p class="small muted">Les commandes passées sur le site et dans l'application arrivent ici. Les Fruwies sont crédités quand la commande est « Livrée » et le paiement « Confirmé ». Le client voit le nouveau statut tout de suite.</p>
   ${S.orders.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Source</th><th>Client</th><th>Livraison</th><th>Produits</th><th>Réductions</th><th>Statut</th><th>Paiement</th><th>Fruwies</th><th>Remboursement</th></tr></thead><tbody>
   ${S.orders.slice().reverse().map(o=>{const tx=S.ledger.filter(t=>t.order===o.id&&t.acc===o.acc&&(t.type===T.EARN||t.type===T.REFUND)).reduce((s,t)=>s+t.delta,0), credited=S.ledger.some(t=>t.key==='earn:'+o.id);
     const red=[o.welcome?`bienvenue −${eur(o.welcome)}`:'',o.promo?`${esc(o.promo)} ${o.promoDisc?'−'+eur(o.promoDisc):'(livraison)'}`:'',o.fwDisc?`Fruwies −${eur(o.fwDisc)}`:''].filter(Boolean).join('<br>')||'—';
-    return `<tr><td>${esc(o.id)}</td><td>${o.source==='app'?'Appli':'Site'}</td><td>${esc(acct(o.acc)?.name)}</td><td>${fmtDate(fromIso(o.date))}<br><span class="small muted">${esc(o.city)}</span></td><td class="num">${eur(o.sub)}</td><td class="small">${red}${o.refunded?`<br>remboursé ${eur(o.refunded)}`:''}</td>
+    return `<tr><td>${esc(o.id)}</td><td>${o.source==='app'?'Appli':'Site'}</td><td>${esc(acct(o.acc)?.name)}<br><span class="small">${telLink(o)}</span></td><td>${fmtDate(fromIso(o.date))}<br><span class="small muted">${esc(o.city)}</span></td><td class="num">${eur(o.sub)}</td><td class="small">${red}${o.refunded?`<br>remboursé ${eur(o.refunded)}`:''}</td>
     <td><select data-act="status" data-id="${esc(o.id)}" aria-label="Statut ${esc(o.id)}" ${o.status==='Annulée'||o.status==='Livrée'?'disabled':''}>${STATUSES.concat('Annulée').map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td><select data-act="payment" data-id="${esc(o.id)}" aria-label="Paiement ${esc(o.id)}" ${o.status==='Annulée'||o.payment==='Confirmé'?'disabled':''}><option ${o.payment==='En attente'?'selected':''}>En attente</option><option ${o.payment==='Confirmé'?'selected':''}>Confirmé</option></select> <span class="small muted">${esc(o.pay)}</span></td>
     <td class="num">${credited?`<span class="plus">+${tx}</span>`:'<span class="muted">—</span>'}</td>
@@ -1018,7 +1021,7 @@ function adTournee(){
   <h2>Tournée · ${cap(fmtDate(fromIso(day)))} · ${os.length} livraison${os.length>1?'s':''}</h2>
   ${os.length?`<div class="tablewrap"><table class="tour"><thead><tr><th>#</th><th>Client</th><th>Adresse</th><th>À savoir</th><th>À encaisser</th><th>Fait</th></tr></thead><tbody>
     ${os.map((o,i)=>{const c=acct(o.acc), d=amountDue(o), paid=o.payment==='Confirmé';return `<tr><td class="num">${i+1}<br><span class="small muted">${esc(o.id)}</span></td>
-      <td><b>${esc(c?.name||'')}</b><br><a href="tel:${esc((o.phone||c?.phone||'').replace(/\s/g,''))}">${esc(o.phone||c?.phone||'')}</a></td>
+      <td><b>${esc(c?.name||'')}</b><br>${telLink(o)}</td>
       <td>${esc(o.address)}<br>${esc(o.cp||'')} ${esc(o.city)}</td>
       <td class="small">${o.notes?`<b>${esc(o.notes)}</b><br>`:''}Si manque : ${esc(o.repl||'—')}<br>${weightTxt({grams:o.grams||0,pieces:(o.items||[]).filter(x=>x.unit==='piece').reduce((s,x)=>s+x.q,0)})}</td>
       <td class="num">${paid?'<span class="good">Réglé</span>':`<b>${d.fee==null?eur(d.prod)+' + livr.':eur(d.total)}</b><br><span class="small">${esc(o.pay)}</span>`}</td>
@@ -1228,7 +1231,7 @@ function ticketHTML(o){
   const row=(l,v,cls='')=>`<div class="tk-row ${cls}"><span>${l}</span><span>${v}</span></div>`;
   return `<div class="ticket" aria-label="Ticket de la commande ${esc(o.id)}">
     <div class="tk-head"><b>FRUWA</b><span>Ticket ${esc(o.id)}</span></div>
-    <div class="tk-sec"><b>${esc(c?.name||'Client')}</b><span>${esc(o.address)}, ${esc(o.cp||'')} ${esc(o.city)}</span><span>Tél. ${esc(o.phone||c?.phone||'')}</span><span>Livraison ${fmtDate(fromIso(o.date))}</span>${o.notes?`<span><b>À savoir : ${esc(o.notes)}</b></span>`:''}${o.repl?`<span>Si un produit manque : ${esc(o.repl)}</span>`:''}</div>
+    <div class="tk-sec"><b>${esc(c?.name||'Client')}</b><span>${esc(o.address)}, ${esc(o.cp||'')} ${esc(o.city)}</span><span>Tél. ${telLink(o)}</span><span>Livraison ${fmtDate(fromIso(o.date))}</span>${o.notes?`<span><b>À savoir : ${esc(o.notes)}</b></span>`:''}${o.repl?`<span>Si un produit manque : ${esc(o.repl)}</span>`:''}</div>
     <div class="tk-sec">${o.lines.map(l=>row(esc(l.label),eur(l.c))).join('')}</div>
     <div class="tk-sec">${row('Sous-total produits',eur(o.sub))}
       ${o.welcome?row('Bienvenue','−'+eur(o.welcome),'disc'):''}${o.promoDisc?row('Code '+esc(o.promo),'−'+eur(o.promoDisc),'disc'):''}${o.fwDisc?row(`Fruwies (${o.fwUse})`,'−'+eur(o.fwDisc),'disc'):''}${o.refunded?row('Remboursé','−'+eur(o.refunded),'disc'):''}
