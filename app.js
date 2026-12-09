@@ -446,7 +446,7 @@ async function loginOnce({email,pw}){
   S.session=a.id; S.fwUse=0; S.promoApplied=''; return {ok:true};
 }
 function logout(){ S.session=null; S.fwUse=0; S.promoApplied=''; S.promoInput='';
-  if(typeof CL!=='undefined'&&CL.on){ const sb=CL.sb; (async()=>{ try{ const reg=await navigator.serviceWorker?.getRegistration(); const su=await reg?.pushManager?.getSubscription(); if(su) await sb.from('push_subs').delete().eq('endpoint',su.endpoint) }catch(e){} try{ await sb.auth.signOut() }catch(e){} })(); CL.user=null; CL.role=null; CL.profData=null; CL.sent={}; S.staffSession=null; S.orders=[] } }
+  if(typeof CL!=='undefined'&&CL.on){ const sb=CL.sb, tok=S.pushTok; S.pushTok=null; S.pushNat=null; (async()=>{ try{ const reg=await navigator.serviceWorker?.getRegistration(); const su=await reg?.pushManager?.getSubscription(); if(su) await sb.from('push_subs').delete().eq('endpoint',su.endpoint) }catch(e){} try{ if(tok) await sb.from('push_native').delete().eq('token',tok) }catch(e){} try{ await sb.auth.signOut() }catch(e){} })(); CL.user=null; CL.role=null; CL.profData=null; CL.sent={}; S.staffSession=null; S.orders=[] } }
 /* Suppression du compte : les données personnelles sont effacées. Les commandes restent (obligation comptable), sans nom ni coordonnées. */
 function deleteAccount(accId,doneOnServer){
   const a=acct(accId); if(!a||a.deleted) return {ok:false,err:'Compte introuvable.'};
@@ -1860,13 +1860,30 @@ async function cloudApplyReferral(accId,code){
 const pushOK=()=>'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function pushCall(body){ if(!CL.on||!CL.user) return Promise.resolve(null); return CL.sb.functions.invoke('dynamic-task',{body}).then(r=>r.data).catch(()=>null) }
-const pushActive=()=>!!(CL.user && pushOK() && Notification.permission==='granted' && S.pushOn===CL.user.id);
+const pushActive=()=>isNative()?!!(CL.user&&S.pushNat===CL.user.id):!!(CL.user && pushOK() && Notification.permission==='granted' && S.pushOn===CL.user.id);
 const isNative=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
-function pushCard(){ if(typeof CL==='undefined'||!CL.on||isNative()) return '';
+/* Appli iPhone : notifications envoyées par Apple (le jeton du téléphone est gardé dans push_native) */
+const natPN=()=>{ const C=window.Capacitor; if(!isNative()||C.getPlatform?.()!=='ios') return null; return C.Plugins?.PushNotifications||C.registerPlugin?.('PushNotifications')||null };
+let natWait=null;
+function natListen(P){ if(natListen.on) return; natListen.on=true;
+  P.addListener('registration',t=>{ natWait?.res(t.value) });
+  P.addListener('registrationError',e=>{ natWait?.rej(new Error(e?.error||'refus')) });
+  P.addListener('pushNotificationActionPerformed',()=>{ if(CL.user){ AP().tab=CL.role?'pro':'orders'; if(location.hash!=='#app') location.hash='#app'; render(true) } }) }
+async function natPushEnable(silent){
+  const P=natPN(); if(!P) return {ok:false,err:'Notifications indisponibles sur cet appareil.'};
+  try{ natListen(P);
+    let st=await P.checkPermissions(); if(st.receive!=='granted'&&!silent) st=await P.requestPermissions();
+    if(st.receive!=='granted'){ if(S.pushNat===CL.user.id){ S.pushNat=null; save() } return {ok:false,err:'Notifications refusées. Pour les autoriser : Réglages › Notifications › FRUWA.'} }
+    const tok=await new Promise((res,rej)=>{ natWait={res,rej}; setTimeout(()=>rej(new Error('Apple ne répond pas')),20000); P.register() }); natWait=null;
+    const {error}=await CL.sb.rpc('claim_push_token',{t:String(tok).toLowerCase()}); if(error) throw error;
+    S.pushNat=CL.user.id; S.pushTok=String(tok).toLowerCase(); save(); return {ok:true};
+  }catch(e){ natWait=null; return {ok:false,err:'Activation impossible : '+(e?.code?cloudErr(e):String(e?.message||e))} } }
+function pushCard(){ if(typeof CL==='undefined'||!CL.on||(isNative()&&!natPN())) return '';
   if(pushActive()) return `<div class="ap-card" style="display:flex;justify-content:space-between;align-items:center"><span><b>Notifications</b><br><span class="small muted">Activées sur ce téléphone</span></span><span style="font-weight:700;color:var(--green)">✓</span></div>`;
   return `<div class="ap-card" style="display:grid;gap:8px"><b>Notifications</b><span class="small muted">${CL.role?'Recevez une alerte à chaque nouvelle commande.':'Soyez prévenu quand votre commande est préparée, en route et livrée, et recevez les nouvelles de FRUWA.'}</span><button class="ap-btn green" data-act="push-on">Activer les notifications</button></div>` }
 async function pushEnable(){
   if(!CL.on||!CL.user) return {ok:false,err:'Connectez-vous d\'abord.'};
+  if(isNative()) return natPushEnable(false);
   if(!pushOK()) return {ok:false,err:isIOS()?'Sur iPhone, ouvrez l\'appli depuis son icône sur l\'écran d\'accueil (Partager › Sur l\'écran d\'accueil), puis réessayez.':'Ce navigateur ne gère pas les notifications.'};
   let perm; try{ perm=await Notification.requestPermission() }catch(e){ perm='denied' }
   if(perm!=='granted') return {ok:false,err:isIOS()?'Notifications refusées. Pour les autoriser : Réglages › Notifications › FRUWA.':'Notifications refusées. Autorisez-les dans les réglages du navigateur.'};
@@ -1966,7 +1983,7 @@ async function cloudInit(){
   if(S.staffSession && !isUuid(S.staffSession)) S.staffSession=null;
   S.orders=S.orders.filter(o=>o.rid||o.cloudPending);
   await cloudShopPull();
-  try{ const {data}=await CL.sb.auth.getSession(); if(data.session && !S.recovery) await cloudAttach(data.session.user); else if(S.recovery){} else { S.session=null; S.staffSession=null } }catch(e){}
+  try{ const {data}=await CL.sb.auth.getSession(); if(data.session && !S.recovery){ await cloudAttach(data.session.user); if(isNative()&&S.pushNat===data.session.user.id) natPushEnable(true) } else if(S.recovery){} else { S.session=null; S.staffSession=null } }catch(e){}
   setInterval(()=>{ if(document.visibilityState==='visible'){ cloudShopPull(); cloudPull() } },20000);
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ cloudShopPull(); cloudPull() } });
   save(); render(true);

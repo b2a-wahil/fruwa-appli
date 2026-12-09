@@ -42,6 +42,26 @@ Avec le compte gratuit, l'appli installée marche **7 jours**, puis il faut refa
     cd fruwa-appli && git pull
     cd app-ios && npm run sync
 
+## Notifications sur iPhone (quand tu auras le compte Apple Developer payant)
+
+Le code est prêt, mais Apple n'envoie des notifications qu'aux applis d'un compte **payant**.
+Avec le compte gratuit, la carte « Activer les notifications » affichera une erreur : c'est normal.
+
+1. Dans Xcode : cible **App** › **Signing & Capabilities** › **+ Capability** › **Push Notifications**.
+2. Sur developer.apple.com › **Certificates, Identifiers & Profiles** › **Keys** › **+** :
+   coche **Apple Push Notifications service (APNs)**, télécharge le fichier `.p8`
+   (une seule fois possible : garde-le précieusement, ne l'envoie à personne).
+   Note le **Key ID** (10 caractères) et ton **Team ID** (en haut à droite du site).
+3. Dans Supabase › **Edge Functions** › **Secrets**, ajoute :
+   - `APNS_KEY_ID` = le Key ID
+   - `APNS_TEAM_ID` = le Team ID
+   - `APNS_PRIVATE_KEY` = tout le contenu du fichier `.p8` (ouvre-le avec TextEdit, copie-colle)
+   - `APNS_SANDBOX` = `1` tant que tu lances l'appli depuis Xcode ;
+     supprime-le quand l'appli est sur TestFlight ou l'App Store.
+4. Redéploie la fonction `dynamic-task` avec `supabase/functions/notify/index.ts`.
+
+Android : pas encore de notifications dans l'appli Android (il faudra un projet Firebase).
+
 ## Publier (plus tard)
 
 - App Store : compte **Apple Developer** (payant, chaque année).

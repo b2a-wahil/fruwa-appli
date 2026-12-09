@@ -3,7 +3,7 @@
   "private": true,
   "description": "Tests de bout en bout : la vraie appli + un faux Supabase branché sur une base Postgres locale (jamais la vraie base). Playwright doit être installé sur l’ordinateur (npx playwright install chromium).",
   "scripts": {
-    "test": "node e2e.js && node extra.js && node suppression.js"
+    "test": "node e2e.js && node extra.js && node suppression.js && node notifs-iphone.js"
   },
   "devDependencies": {
     "pg": "^8.16.0"

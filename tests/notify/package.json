@@ -1,0 +1,7 @@
+{
+  "name": "fruwa-tests-notify",
+  "private": true,
+  "description": "Teste la fonction d'envoi des notifications (supabase/functions/notify) dans Node, avec une fausse base et un faux serveur Apple.",
+  "scripts": { "test": "node notify-test.mjs" },
+  "devDependencies": { "esbuild": "0.25.12" }
+}

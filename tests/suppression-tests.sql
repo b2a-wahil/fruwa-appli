@@ -46,3 +46,19 @@ select t_as('parrain2');
 select t_ok(public.my_fruwies() = (select fw from t_before), 'solde du parrain inchangé vu par lui');
 select t_as('postgres');
 \echo '== Suppression de compte : tous les tests sont passés =='
+
+\echo '== Notifications iPhone (jetons) =='
+select t_as('client');
+select public.claim_push_token(repeat('ab', 32));
+select t_ok((select count(*) from public.push_native where user_id = '00000000-0000-0000-0000-00000000000a') = 1, 'le client enregistre le jeton de son iPhone');
+select t_fail($$select public.claim_push_token('<script>')$$, 'invalide', 'jeton bizarre refusé');
+select t_fail($$insert into public.push_native(token, user_id) values (repeat('cd', 32), '00000000-0000-0000-0000-00000000000c')$$, 'row-level security', 'impossible d''enregistrer un jeton au nom d''un autre');
+select t_as('autre');
+select t_ok((select count(*) from public.push_native) = 0, 'un autre client ne voit pas les jetons');
+select public.claim_push_token(repeat('ab', 32));
+select t_as('client');
+select t_ok((select count(*) from public.push_native) = 0, 'même iPhone, autre compte connecté : le jeton change de compte');
+select t_as('anon');
+select t_fail($$select * from public.push_native$$, 'permission denied', 'visiteur : aucun accès aux jetons');
+select t_as('postgres');
+\echo '== Notifications iPhone : tests passés =='

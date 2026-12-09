@@ -13,6 +13,45 @@ const corsFor = (req: Request) => {
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const recent = (t: string | null | undefined, minutes: number) => !!t && Date.now() - new Date(t).getTime() < minutes * 60000;
 const eur = (c: number) => (Math.round(c) / 100).toFixed(2).replace(".", ",") + " €";
+// ---------- iPhone : envoi par Apple (APNs) ----------
+// Secrets à créer dans Supabase (Edge Functions › Secrets) une fois le compte Apple Developer ouvert :
+// APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (contenu du fichier .p8), et APNS_SANDBOX=1 tant que l'appli est lancée depuis Xcode.
+// Sans ces secrets, seules les notifications web partent (rien ne casse).
+const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+let apnsJwt: { t: Promise<string>; at: number; id: string } | null = null;
+function apnsToken(kid: string, team: string, pem: string) {
+  const id = kid + team + pem;                                               // Apple veut un jeton de moins d'une heure, refait si la clé change
+  if (!apnsJwt || apnsJwt.id !== id || Date.now() - apnsJwt.at > 45 * 60000) apnsJwt = { t: makeApnsToken(kid, team, pem), at: Date.now(), id };
+  apnsJwt.t.catch(() => { apnsJwt = null; });
+  return apnsJwt.t;
+}
+async function makeApnsToken(kid: string, team: string, pem: string) {
+  const der = Uint8Array.from(atob(pem.replace(/\\n/g, "\n").replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const enc = (o: unknown) => b64u(new TextEncoder().encode(JSON.stringify(o)));
+  const head = enc({ alg: "ES256", kid }) + "." + enc({ iss: team, iat: Math.floor(Date.now() / 1000) });
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(head)));
+  return head + "." + b64u(sig);
+}
+// Renvoie "ok", "gone" (jeton à oublier) ou "fail"
+async function apnsSend(token: string, title: string, body: string): Promise<"ok" | "gone" | "fail"> {
+  const kid = Deno.env.get("APNS_KEY_ID"), team = Deno.env.get("APNS_TEAM_ID"), pem = Deno.env.get("APNS_PRIVATE_KEY");
+  if (!kid || !team || !pem) return "fail";
+  const host = Deno.env.get("APNS_SANDBOX") === "1" ? "api.sandbox.push.apple.com" : "api.push.apple.com";
+  const r = await fetch(`https://${host}/3/device/${token}`, {
+    method: "POST",
+    headers: { authorization: `bearer ${await apnsToken(kid, team, pem)}`, "apns-topic": Deno.env.get("APNS_BUNDLE_ID") || "fr.fruwa.app",
+      "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400) },
+    body: JSON.stringify({ aps: { alert: { title, body }, sound: "default" } }),
+  });
+  if (r.ok) return "ok";
+  const reason = (await r.json().catch(() => ({}))).reason || "";
+  if (r.status === 410 || reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic") return "gone";
+  if (r.status === 403) apnsJwt = null;                                       // jeton Apple refusé : on en refait un au prochain envoi
+  console.error("APNs", r.status, reason);
+  return "fail";
+}
+
 const STATUS: Record<string, string> = {
   "À préparer": "est en préparation.",
   "En livraison": "est en route !",
@@ -41,7 +80,7 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "Connectez-vous." }, 401);
     const role = (await db.from("staff").select("role").eq("user_id", user.id).maybeSingle()).data?.role || null;
 
-    let subsQ = db.from("push_subs").select("endpoint,sub");
+    let only: string[] | null = null;                    // null = tout le monde ; sinon ces comptes seulement
     let title = "FRUWA", text = "", url = "./#app";
     if (body.action === "order") {
       const o = (await db.from("orders").select("*").eq("id", body.order_id).maybeSingle()).data;
@@ -51,14 +90,14 @@ Deno.serve(async (req) => {
       const total = (d.sub || 0) - (d.welcome || 0) - (d.promoDisc || 0) - (d.fwDisc || 0) + (d.fee || 0);
       const staff = ((await db.from("staff").select("user_id")).data || []).map((x: { user_id: string }) => x.user_id);
       if (!staff.length) return json({ sent: 0 });
-      subsQ = subsQ.in("user_id", staff);
+      only = staff;
       title = `Nouvelle commande F-${1000 + o.id}`;
       text = `${eur(total)} · ${d.city || ""} · livraison le ${d.date || ""}`;
     } else if (body.action === "status") {
       if (!role) return json({ error: "Réservé à l'équipe." }, 403);
       const o = (await db.from("orders").select("id,user_id,status").eq("id", body.order_id).maybeSingle()).data;
-      if (!o || !STATUS[o.status]) return json({ sent: 0 });
-      subsQ = subsQ.eq("user_id", o.user_id);
+      if (!o || !o.user_id || !STATUS[o.status]) return json({ sent: 0 });
+      only = [o.user_id];
       text = `Votre commande F-${1000 + o.id} ${STATUS[o.status]}`;
     } else if (body.action === "review") {
       const o = (await db.from("orders").select("id,user_id").eq("id", body.order_id).maybeSingle()).data;
@@ -68,7 +107,7 @@ Deno.serve(async (req) => {
       const name = (await db.from("profiles").select("name").eq("id", user.id).maybeSingle()).data?.name || "Un client";
       const staff = ((await db.from("staff").select("user_id")).data || []).map((x: { user_id: string }) => x.user_id);
       if (!staff.length) return json({ sent: 0 });
-      subsQ = subsQ.in("user_id", staff);
+      only = staff;
       title = `Nouvel avis ${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} · F-${1000 + o.id}`;
       text = `${name} : ${r.text ? r.text.slice(0, 150) : "sans commentaire"}`;
     } else if (body.action === "signup") {
@@ -77,7 +116,7 @@ Deno.serve(async (req) => {
       await db.from("profiles").update({ data: { ...(p.data || {}), signupNotified: true } }).eq("id", user.id);
       const staff = ((await db.from("staff").select("user_id")).data || []).map((x: { user_id: string }) => x.user_id);
       if (!staff.length) return json({ sent: 0 });
-      subsQ = subsQ.in("user_id", staff);
+      only = staff;
       title = "Nouveau client";
       text = `${p.name || "Sans nom"} · ${user.email || ""}${p.data?.ref ? " · parrainé (" + p.data.ref + ")" : ""}`;
     } else if (body.action === "broadcast") {
@@ -88,7 +127,9 @@ Deno.serve(async (req) => {
     } else return json({ error: "Action inconnue." }, 400);
 
     webpush.setVapidDetails("https://b2a-wahil.github.io/fruwa-appli/", k.public_key, k.private_key);
-    const subs = (await subsQ).data || [];
+    let subsQ = db.from("push_subs").select("endpoint,sub"), natQ = db.from("push_native").select("token");
+    if (only) { subsQ = subsQ.in("user_id", only); natQ = natQ.in("user_id", only); }
+    const subs = (await subsQ).data || [], nat = (await natQ).data || [];
     const payload = JSON.stringify({ title, body: text, url });
     let sent = 0, failed = 0;
     await Promise.all(subs.map(async (s: { endpoint: string; sub: webpush.PushSubscription }) => {
@@ -98,6 +139,11 @@ Deno.serve(async (req) => {
         const code = (e as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410) await db.from("push_subs").delete().eq("endpoint", s.endpoint);
       }
+    }));
+    await Promise.all(nat.map(async (n: { token: string }) => {
+      const r = await apnsSend(n.token, title, text).catch((e) => { console.error(e); return "fail" as const; });
+      if (r === "ok") sent++; else failed++;
+      if (r === "gone") await db.from("push_native").delete().eq("token", n.token);
     }));
     return json({ sent, failed });
   } catch (e) {
