@@ -42,7 +42,7 @@ const DEFAULT_BASKETS = [
 /* Paniers : valeurs d'exemple ci-dessus, remplacées par ce que l'admin enregistre (Admin → Paniers, stocké dans les réglages). */
 let BASKETS = DEFAULT_BASKETS.map(b=>({...b}));
 const cleanBaskets=list=>(Array.isArray(list)?list:[]).filter(x=>x&&DEFAULT_BASKETS.some(d=>d.id===x.id)).map(x=>({id:x.id,pc:Math.max(0,Math.round(+x.pc||0)),kg:Math.max(0,Math.round((+x.kg||0)*10)/10),comp:String(x.comp||'').slice(0,300),visible:x.visible!==false,set:!!x.set}));
-const DEFAULT_SETTINGS = { open:true, minOrder:0, freeFrom:0, cutoff:21, capacity:10, dayCaps:[null,null,null,null,null,null,null], closed:[], baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
+const DEFAULT_SETTINGS = { open:true, minOrder:0, freeFrom:0, cutoff:21, capacity:10, dayCaps:[null,null,null,null,null,null,null], closed:[], slots:[], baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
   zones:[{name:'Toulon',cps:['83000','83100','83200']},{name:'La Garde',cps:['83130']},{name:'La Valette-du-Var',cps:['83160']},{name:'La Crau',cps:['83260']},
     {name:'Solliès-Pont',cps:['83210']},{name:'La Farlède',cps:['83210']},{name:'Hyères',cps:['83400']},{name:'La Seyne-sur-Mer',cps:['83500']},
     {name:'Cuers',cps:['83390']},{name:'Le Pradet',cps:['83220']},{name:'Six-Fours-les-Plages',cps:['83140']}] };
@@ -132,7 +132,7 @@ async function saveCat(c){ return writeDoc('categories/'+c.id,{name:c.name,order
 async function saveAllCats(){ let ok=true; for(const c of S.cats) ok=(await saveCat(c))&&ok; return ok }
 async function saveCosts(){ return writeDoc('private/costs',{...S.costs}) }
 async function savePromo(pr){ const {code,...rest}=pr; return writeDoc('promos/'+code,rest) }
-async function saveSettings(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings; return writeDoc('config/settings',{open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}) }
+async function saveSettings(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings; return writeDoc('config/settings',{open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}) }
 
 /* ================= OUTILS ================= */
 const $=s=>document.querySelector(s);
@@ -226,6 +226,29 @@ function capFor(d){ const k=typeof d==='string'?d:iso(d), day=fromIso(k).getDay(
 const dayCount=d=>S.orders.filter(o=>o.date===(typeof d==='string'?d:iso(d))&&o.status!=='Annulée').length;
 const dayFull=d=>dayCount(d)>=capFor(d);
 const openDates=()=>deliveryDates().filter(d=>capFor(d)>0);
+/* Créneaux horaires : réglés par l'administrateur (heure de début, de fin, jours, nombre max de commandes) */
+const WD=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+const HM=/^([01]\d|2[0-3]):[0-5]\d$/;
+const cleanSlots=a=>(Array.isArray(a)?a:[]).filter(x=>x&&HM.test(x.from)&&HM.test(x.to)&&x.from<x.to).slice(0,20)
+  .map(x=>({from:x.from,to:x.to,days:[...new Set((Array.isArray(x.days)?x.days:[]).map(Number).filter(n=>n>=0&&n<=6))].sort(),cap:x.cap===null||x.cap===undefined||x.cap===''||!(+x.cap>=1)?null:Math.floor(+x.cap)}))
+  .sort((a,b)=>a.from.localeCompare(b.from)||a.to.localeCompare(b.to));
+const slotKey=x=>x.from+'-'+x.to;
+const hTxt=t=>{ const [h,m]=t.split(':'); return `${+h} h${m!=='00'?' '+m:''}` };
+const slotTxt=k=>{ const [a,b]=String(k||'').split('-'); return a&&b?`${hTxt(a)} – ${hTxt(b)}`:'' };
+const slotsFor=d=>{ const k=typeof d==='string'?d:iso(d), w=fromIso(k).getDay(); return cleanSlots(S.settings.slots).filter(x=>!x.days.length||x.days.includes(w)) };
+const slotCount=(d,k)=>S.orders.filter(o=>o.date===d&&o.slot===k&&o.status!=='Annulée').length;
+const slotFull=(d,x)=>x.cap!=null&&slotCount(d,slotKey(x))>=x.cap;
+const whenTxt=o=>`${fmtDate(fromIso(o.date))}${o.slot?', '+slotTxt(o.slot):''}`;
+function slotPicker(d,app){ const xs=slotsFor(d); if(!xs.length) return '';
+  const first=xs.findIndex(x=>!slotFull(d,x));
+  if(first<0) return `<p class="msg ko" style="margin:0">Tous les créneaux de ce jour sont complets : choisissez un autre jour.</p>`;
+  const items=xs.map((x,i)=>{ const full=slotFull(d,x), v=esc(slotKey(x));
+    return app?`<label><input type="radio" name="slot" value="${v}" ${i===first?'checked':''} ${full?'disabled':''}><span>${slotTxt(slotKey(x))}${full?' · complet':''}</span></label>`
+      :`<label class="choice"><input type="radio" name="slot" value="${v}" ${i===first?'checked':''} ${full?'disabled':''}><span><b>${slotTxt(slotKey(x))}</b>${full?'<small>Complet</small>':''}</span></label>` }).join('');
+  return app?`<b style="font-size:.95rem">Créneau horaire</b><div class="ap-chipsel">${items}</div>`:`<b>Créneau horaire</b><div class="choices" role="radiogroup" aria-label="Créneau horaire">${items}</div>` }
+function slotCheck(d,k){ const xs=slotsFor(d); if(!xs.length) return {ok:true,slot:''};
+  const x=xs.find(y=>slotKey(y)===k); if(!x) return {ok:false,err:'Choisissez un créneau horaire.'};
+  if(slotFull(d,x)) return {ok:false,err:'Ce créneau est complet. Choisissez-en un autre.'}; return {ok:true,slot:k} }
 function deliveryDates(){ const now=new Date(); const d=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12); d.setDate(d.getDate()+(now.getHours()<CUTOFF_H?1:2)); return Array.from({length:6},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return x}) }
 function toast(t){ const el=$('#toast'); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true,2600) }
 function zonesFor(cp){ return ZONES.filter(([,cps])=>cps.includes(cp)).map(([n])=>n) }
@@ -319,7 +342,7 @@ function applyReferralCode(accId,code){
 }
 
 const REPL=['Remplacer par un produit proche','Ne pas remplacer','M\'appeler avant de remplacer'];
-function createOrder({accId,cart,date,address='',city='',cp='',phone='',pay='Espèces',fwUse=0,promoCode='',fee=null,source='site',notes='',repl=REPL[2]}){
+function createOrder({accId,cart,date,slot='',address='',city='',cp='',phone='',pay='Espèces',fwUse=0,promoCode='',fee=null,source='site',notes='',repl=REPL[2]}){
   const a=acct(accId); if(!a) return {ok:false,err:'Connectez-vous pour commander.'};
   if(String(phone||a.phone||'').replace(/\D/g,'').length<10) return {ok:false,err:'Ajoutez votre numéro de téléphone (Compte › Mes informations) : le livreur doit pouvoir vous appeler.'};
   if(!S.settings.open) return {ok:false,err:'Les commandes sont fermées pour le moment.'};
@@ -329,6 +352,7 @@ function createOrder({accId,cart,date,address='',city='',cp='',phone='',pay='Esp
   if(t.sub<MIN_ORDER) return {ok:false,err:`Minimum ${eur(MIN_ORDER)} de produits.`};
   if(capFor(date)<=0) return {ok:false,err:'Pas de livraison ce jour-là. Choisissez un autre jour.'};
   if(dayFull(date)) return {ok:false,err:'Ce jour est complet.'};
+  const sc=slotCheck(date,slot); if(!sc.ok) return sc;
   fwUse=Math.floor(+fwUse||0);
   if(fwUse<0||fwUse%FW.BLOCK) return {ok:false,err:'Les Fruwies s\'utilisent par tranches de 100.'};
   if(fwUse>balance(accId)) return {ok:false,err:'Solde de Fruwies insuffisant.'};
@@ -338,7 +362,7 @@ function createOrder({accId,cart,date,address='',city='',cp='',phone='',pay='Esp
   const fwDisc=fwUse/FW.BLOCK*FW.BLOCK_VALUE;
   if(fwDisc>t.sub-pz.welcome-pz.promoDisc) return {ok:false,err:'La réduction ne peut pas dépasser le montant des produits.'};
   const feeCalc=deliveryFee(city,t.sub,!!pz.promo?.freeShip);
-  const o={id:'F-'+(S.seq++),acc:accId,created:new Date().toISOString(),date,address,city,cp,phone,pay,source,
+  const o={id:'F-'+(S.seq++),acc:accId,created:new Date().toISOString(),date,slot:sc.slot,address,city,cp,phone,pay,source,
     lines:t.ps.map(l=>({label:`${l.p.name} · ${qtyLabel(l.p,l.g)}${l.p.est?', pesé à la livraison':''}`,c:l.c})).concat(t.bs.map(l=>({label:`${l.q} × ${bName(l.b)}`,c:l.c}))),
     sub:t.sub,grams:t.grams,welcome:pz.welcome,promo:pz.promo?pz.promo.promo.code:'',promoPct:pz.promo&&pz.promo.promo.type==='percent'?pz.promo.promo.value:0,promoDisc:pz.promoDisc,freeShip:!!pz.promo?.freeShip,
     fwUse,fwDisc,fee:feeCalc,refunded:0,status:'En attente',payment:'En attente',first:activeOrders(accId).length===0,
@@ -494,7 +518,7 @@ function reviewBox(o){ const d=(S.rvDraft||{})[o.id];
 function mailHTML(o){ const d=amountDue(o);
   return `<div class="mail"><div class="mh">FRUWA · Commande ${esc(o.id)} confirmée</div><div class="mb">
     <span class="small muted">À : ${esc(o.email||me()?.email||'')} · Objet : Votre commande FRUWA ${esc(o.id)}</span>
-    <p>Bonjour ${esc((acct(o.acc)?.name||'').split(' ')[0])},</p><p>Merci pour votre commande ! Elle sera livrée <b>${fmtDate(fromIso(o.date))}</b> à ${esc(o.address)}, ${esc(o.cp||'')} ${esc(o.city)}.</p>
+    <p>Bonjour ${esc((acct(o.acc)?.name||'').split(' ')[0])},</p><p>Merci pour votre commande ! Elle sera livrée <b>${whenTxt(o)}</b> à ${esc(o.address)}, ${esc(o.cp||'')} ${esc(o.city)}.</p>
     ${o.lines.map(l=>`<div class="sumrow small"><span>${esc(l.label)}</span><span class="num">${eur(l.c)}</span></div>`).join('')}
     <div class="sumrow"><b>À payer à la livraison (${esc(o.pay)})</b><b class="num">${estOrder(o).length?'≈ ':''}${d.fee==null?eur(d.prod)+' + livraison':eur(d.total)}</b></div>${estBox(estOrder(o),true)}
     <p class="small">Si un produit manque : ${esc(o.repl||'')}.${o.notes?` Vos indications : « ${esc(o.notes)} ».`:''}</p>
@@ -803,7 +827,7 @@ V.compte=()=>{
       <ol class="ap-timeline">${STATUSES.map((st,i)=>`<li class="${i<idx||(i===idx&&st==='Livrée')?'done':i===idx?'now':''}"><span><b>${st==='En attente'?'Commande reçue':st}</b></span></li>`).join('')}</ol></div>` })()}
     <h3>Mes commandes</h3>
     ${orders.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Passée sur</th><th>Livraison</th><th>Produits payés</th><th>Statut</th><th>Fruwies</th><th>Mon avis</th><th></th></tr></thead><tbody>
-      ${orders.map(o=>{const tx=S.ledger.find(t=>t.key==='earn:'+o.id);return `<tr><td>${esc(o.id)}</td><td>${o.source==='app'?'Application':'Site'}</td><td>${fmtDate(fromIso(o.date))}</td><td class="num">${eur(paidProducts(o))}${o.promo?` <span class="small muted">(code ${esc(o.promo)})</span>`:''}</td><td>${esc(o.status)} · ${o.payment==='Confirmé'?'payée':'paiement à la livraison'}</td>
+      ${orders.map(o=>{const tx=S.ledger.find(t=>t.key==='earn:'+o.id);return `<tr><td>${esc(o.id)}</td><td>${o.source==='app'?'Application':'Site'}</td><td>${whenTxt(o)}</td><td class="num">${eur(paidProducts(o))}${o.promo?` <span class="small muted">(code ${esc(o.promo)})</span>`:''}</td><td>${esc(o.status)} · ${o.payment==='Confirmé'?'payée':'paiement à la livraison'}</td>
       <td>${o.status==='Annulée'?'<span class="muted">Aucun</span>':tx?`<span class="plus">+${tx.delta}</span>`:`<span class="muted">${fwFromCents(paidProducts(o))} après livraison</span>`}</td>
       <td>${o.status==='Livrée'?reviewBox(o):'<span class="muted small">après livraison</span>'}</td>
       <td>${o.items?`<button class="btn ghost sm" data-act="reorder" data-id="${esc(o.id)}">Recommander</button>`:''}</td></tr>`}).join('')}
@@ -910,10 +934,11 @@ V.commande=()=>{
       ${summaryRows(t,pz,city)}
       <div id="co-fee" aria-live="polite"></div>
         <fieldset class="co-day"><legend><b>Jour de livraison</b></legend>
-        <p class="small muted">Choisissez le jour où vous voulez être livré. Horaires des créneaux à définir.</p>
+        <p class="small muted">Choisissez le jour${cleanSlots(S.settings.slots).length?' puis le créneau':''} où vous voulez être livré.</p>
         ${dates.length?'':'<p class="msg ko">Aucun jour de livraison disponible pour le moment.</p>'}<div class="choices" role="radiogroup" aria-label="Jour de livraison">${dates.map((d,i)=>{
           const full=dayFull(d), first=dates.findIndex(x=>!dayFull(x));
           return `<label class="choice"><input type="radio" name="date" value="${iso(d)}" ${i===first?'checked':''} ${full?'disabled':''}><span><b>${cap(DAYS[d.getDay()])} ${d.getDate()}</b>${full?'<small>Complet</small>':''}</span></label>`}).join('')}</div>
+        <div class="slot-box" style="display:grid;gap:8px;margin-top:10px">${(f=>f>=0?slotPicker(iso(dates[f])):'')(dates.findIndex(x=>!dayFull(x)))}</div>
       </fieldset>
       <div id="co-err" class="err" aria-live="polite"></div>
       <button class="btn go" type="submit">Valider la commande</button>
@@ -928,7 +953,7 @@ V.confirmation=()=>{
     <span class="tag">Commande ${esc(o.id)} · maquette</span>
     ${H1('Merci, c\'est commandé !')}
     <div class="panel">
-      <p>Livraison <b>${fmtDate(fromIso(o.date))}</b> à ${esc(o.address)}, ${esc(o.city)}.</p>
+      <p>Livraison <b>${whenTxt(o)}</b> à ${esc(o.address)}, ${esc(o.city)}.</p>
       ${o.lines.map(l=>`<div class="sumrow small"><span>${esc(l.label)}</span><span class="num">${eur(l.c)}</span></div>`).join('')}
       ${o.welcome?`<div class="sumrow disc"><span>Bienvenue</span><span>−${eur(o.welcome)}</span></div>`:''}
       ${o.promoDisc?`<div class="sumrow disc"><span>Code ${esc(o.promo)}</span><span>−${eur(o.promoDisc)}</span></div>`:''}
@@ -996,7 +1021,7 @@ function adCommandes(){
   ${S.orders.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Source</th><th>Client</th><th>Livraison</th><th>Produits</th><th>Réductions</th><th>Statut</th><th>Paiement</th><th>Fruwies</th><th>Remboursement</th></tr></thead><tbody>
   ${S.orders.slice().reverse().map(o=>{const tx=S.ledger.filter(t=>t.order===o.id&&t.acc===o.acc&&(t.type===T.EARN||t.type===T.REFUND)).reduce((s,t)=>s+t.delta,0), credited=S.ledger.some(t=>t.key==='earn:'+o.id);
     const red=[o.welcome?`bienvenue −${eur(o.welcome)}`:'',o.promo?`${esc(o.promo)} ${o.promoDisc?'−'+eur(o.promoDisc):'(livraison)'}`:'',o.fwDisc?`Fruwies −${eur(o.fwDisc)}`:''].filter(Boolean).join('<br>')||'—';
-    return `<tr><td>${esc(o.id)}</td><td>${o.source==='app'?'Appli':'Site'}</td><td>${esc(acct(o.acc)?.name)}<br><span class="small">${telLink(o)}</span></td><td>${fmtDate(fromIso(o.date))}<br><span class="small muted">${esc(o.city)}</span></td><td class="num">${eur(o.sub)}</td><td class="small">${red}${o.refunded?`<br>remboursé ${eur(o.refunded)}`:''}</td>
+    return `<tr><td>${esc(o.id)}</td><td>${o.source==='app'?'Appli':'Site'}</td><td>${esc(acct(o.acc)?.name)}<br><span class="small">${telLink(o)}</span></td><td>${whenTxt(o)}<br><span class="small muted">${esc(o.city)}</span></td><td class="num">${eur(o.sub)}</td><td class="small">${red}${o.refunded?`<br>remboursé ${eur(o.refunded)}`:''}</td>
     <td><select data-act="status" data-id="${esc(o.id)}" aria-label="Statut ${esc(o.id)}" ${o.status==='Annulée'||o.status==='Livrée'?'disabled':''}>${STATUSES.concat('Annulée').map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td><select data-act="payment" data-id="${esc(o.id)}" aria-label="Paiement ${esc(o.id)}" ${o.status==='Annulée'||o.payment==='Confirmé'?'disabled':''}><option ${o.payment==='En attente'?'selected':''}>En attente</option><option ${o.payment==='Confirmé'?'selected':''}>Confirmé</option></select> <span class="small muted">${esc(o.pay)}</span></td>
     <td class="num">${credited?`<span class="plus">+${tx}</span>`:'<span class="muted">—</span>'}</td>
@@ -1030,7 +1055,7 @@ function adAchats(){
   :'<div class="panel"><p class="muted">Aucune commande pour ce jour.</p></div>'}`;
 }
 function adTournee(){
-  const day=(daySelect(), S.adDay), os=S.orders.filter(o=>o.date===day&&o.status!=='Annulée').sort((a,b)=>a.city.localeCompare(b.city,'fr')||String(a.address).localeCompare(String(b.address),'fr'));
+  const day=(daySelect(), S.adDay), os=S.orders.filter(o=>o.date===day&&o.status!=='Annulée').sort((a,b)=>String(a.slot||'~').localeCompare(String(b.slot||'~'))||a.city.localeCompare(b.city,'fr')||String(a.address).localeCompare(String(b.address),'fr'));
   const totalDue=os.filter(o=>o.payment!=='Confirmé').reduce((s,o)=>s+amountDue(o).total,0);
   return `<p class="small muted noprint">La feuille du livreur : toutes les livraisons du jour, rangées par commune, avec ce qu'il faut savoir et encaisser.</p>
   ${daySelect()}
@@ -1213,6 +1238,20 @@ function adReglages(){
     <p class="small muted">${s.feeMode==='flat'?'Le tarif unique s\'applique à toutes les communes, sauf celles qui ont leur propre tarif fixe dans le tableau ci-dessous.':'Formule : prix de base + prix par km × distance routière (aller simple). Une commune avec un tarif fixe ignore la formule.'} ${s.freeFrom>0?`La livraison reste offerte dès ${eur(s.freeFrom)} de produits.`:'Livraison jamais offerte d\'office (sauf code promo).'}</p>
     <div class="err" data-err aria-live="polite"></div>
     <button class="btn green sm" type="submit" style="justify-self:start">Enregistrer les règles et les tarifs</button></form>
+  <div class="panel"><h3>Créneaux de livraison</h3>
+    <p class="small muted">Le client choisit un créneau après le jour. Sans créneau, il choisit seulement le jour. « Max » = nombre de commandes au plus dans ce créneau (vide = pas de limite propre, seule la limite du jour compte).</p>
+    ${cleanSlots(s.slots).length?`<div class="tablewrap" style="border:0"><table><thead><tr><th>Horaire</th><th>Jours</th><th>Max</th><th></th></tr></thead><tbody>${cleanSlots(s.slots).map(x=>`<tr><td><b>${esc(slotTxt(slotKey(x)))}</b></td><td>${x.days.length?[...x.days].sort((p,q)=>(p+6)%7-(q+6)%7).map(n=>WD[(n+6)%7]).join(', '):'Tous les jours'}</td><td class="num">${x.cap??'—'}</td><td><button class="link small danger" data-act="slotDel" data-id="${esc(slotKey(x))}">Retirer</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="small muted">Aucun créneau : le client choisit seulement le jour.</p>'}
+    <form data-form="addSlot" novalidate style="display:grid;gap:10px">
+      <div class="row" style="flex-wrap:wrap;gap:10px">
+        <label class="f" for="sl-from">De<input type="time" id="sl-from" name="from" step="900"></label>
+        <label class="f" for="sl-to">À<input type="time" id="sl-to" name="to" step="900"></label>
+        <label class="f" for="sl-cap">Max (facultatif)<input type="number" id="sl-cap" name="cap" min="1" step="1" placeholder="illimité" style="width:110px"></label>
+      </div>
+      <div class="row" style="flex-wrap:wrap;gap:12px" role="group" aria-label="Jours du créneau">${WD.map((n,i)=>`<label class="small"><input type="checkbox" name="sd" value="${(i+1)%7}"> ${n}</label>`).join('')}<span class="small muted">(aucun coché = tous les jours)</span></div>
+      <div class="err" data-err aria-live="polite"></div>
+      <button class="btn ghost sm" type="submit" style="justify-self:start">Ajouter le créneau</button>
+    </form>
+  </div>
   <div class="panel"><h3>Jours sans livraison</h3>
     <p class="small muted">Examens, vacances, journée chargée… Ces jours n'apparaissent plus aux clients. Les commandes déjà passées pour ce jour restent à livrer.</p>
     <div class="row"><input type="date" id="st-closed" min="${iso(new Date())}" aria-label="Jour sans livraison"><button class="btn ghost sm" type="button" data-act="closedAdd">Fermer ce jour</button></div>
@@ -1255,7 +1294,7 @@ function ticketHTML(o){
   const row=(l,v,cls='')=>`<div class="tk-row ${cls}"><span>${l}</span><span>${v}</span></div>`;
   return `<div class="ticket" aria-label="Ticket de la commande ${esc(o.id)}">
     <div class="tk-head"><b>FRUWA</b><span>Ticket ${esc(o.id)}</span></div>
-    <div class="tk-sec"><b>${esc(c?.name||'Client')}</b><span>${esc(o.address)}, ${esc(o.cp||'')} ${esc(o.city)}</span><span>Tél. ${telLink(o)}</span><span>Livraison ${fmtDate(fromIso(o.date))}</span>${o.notes?`<span><b>À savoir : ${esc(o.notes)}</b></span>`:''}${o.repl?`<span>Si un produit manque : ${esc(o.repl)}</span>`:''}</div>
+    <div class="tk-sec"><b>${esc(c?.name||'Client')}</b><span>${esc(o.address)}, ${esc(o.cp||'')} ${esc(o.city)}</span><span>Tél. ${telLink(o)}</span><span>Livraison ${whenTxt(o)}</span>${o.notes?`<span><b>À savoir : ${esc(o.notes)}</b></span>`:''}${o.repl?`<span>Si un produit manque : ${esc(o.repl)}</span>`:''}</div>
     <div class="tk-sec">${o.lines.map(l=>row(esc(l.label),eur(l.c))).join('')}</div>
     <div class="tk-sec">${row('Sous-total produits',eur(o.sub))}
       ${o.welcome?row('Bienvenue','−'+eur(o.welcome),'disc'):''}${o.promoDisc?row('Code '+esc(o.promo),'−'+eur(o.promoDisc),'disc'):''}${o.fwDisc?row(`Fruwies (${o.fwUse})`,'−'+eur(o.fwDisc),'disc'):''}${o.refunded?row('Remboursé','−'+eur(o.refunded),'disc'):''}
@@ -1303,7 +1342,7 @@ function proTool(){
     ${o?`<div class="two">${ticketHTML(o)}<div style="display:grid;gap:14px;align-content:start">${proCall(o)}${proActions(o)}<button class="link small" data-act="proClose" style="justify-self:start">Fermer ce ticket</button></div></div>`:''}
     <h3>Livraisons à faire</h3>
     ${tour.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Livraison</th><th>Commune</th><th>Client</th><th>Téléphone</th><th>Statut</th><th>À encaisser</th><th></th></tr></thead><tbody>
-      ${tour.map(x=>{const d=amountDue(x);return `<tr class="${x.id===S.proOrder?'sel':''}"><td>${esc(x.id)}</td><td>${fmtDate(fromIso(x.date))}</td><td>${esc(x.city)}</td><td>${esc(acct(x.acc)?.name)}</td><td class="small">${telLink(x)}</td><td>${esc(x.status)}</td><td class="num">${d.fee==null?eur(d.prod)+' + livr.':eur(d.total)}</td><td><button class="btn ghost sm" data-act="proOpen" data-id="${esc(x.id)}">Ouvrir</button></td></tr>`}).join('')}
+      ${tour.map(x=>{const d=amountDue(x);return `<tr class="${x.id===S.proOrder?'sel':''}"><td>${esc(x.id)}</td><td>${whenTxt(x)}</td><td>${esc(x.city)}</td><td>${esc(acct(x.acc)?.name)}</td><td class="small">${telLink(x)}</td><td>${esc(x.status)}</td><td class="num">${d.fee==null?eur(d.prod)+' + livr.':eur(d.total)}</td><td><button class="btn ghost sm" data-act="proOpen" data-id="${esc(x.id)}">Ouvrir</button></td></tr>`}).join('')}
     </tbody></table></div>`:'<p class="muted">Aucune livraison en attente.</p>'}
     ${typeof CL!=='undefined'&&CL.on?'':'<p class="small muted">Maquette : seules les commandes passées dans ce navigateur apparaissent. Sur le vrai site, chaque livreur verra les commandes de tous les clients sur son téléphone.</p>'}`;
 }
@@ -1427,7 +1466,7 @@ AV.checkout=()=>{ const a=me(), t=totals();
       <div><span>Livraison</span><span class="${apFee!=null?'num':'muted'}">${pz.free?'Offerte':apFee!=null?eur(apFee):'À confirmer'}</span></div>
       <div class="tot"><span>À payer à la livraison</span><span class="num">${estCart(t).length?'≈ ':''}${eur(pz.after+(apFee||0))}${apFee==null?' + livr.':''}</span></div>${estBox(estCart(t),true)}
       <div class="small">+${fwFromCents(pz.after)} Fruwies après livraison</div></div>
-    <div class="ap-card"><b>Jour de livraison</b><div class="ap-chipsel">${dates.length?'':'<span class="msg ko">Aucun jour de livraison disponible pour le moment.</span>'}${dates.map((d,i)=>{const full=dayFull(d);return `<label><input type="radio" name="date" value="${iso(d)}" ${i===first?'checked':''} ${full?'disabled':''}><span>${cap(DAYS[d.getDay()]).slice(0,3)}. ${d.getDate()}</span></label>`}).join('')}</div><span class="small muted">Créneau horaire à définir</span></div>
+    <div class="ap-card"><b>Jour de livraison</b><div class="ap-chipsel">${dates.length?'':'<span class="msg ko">Aucun jour de livraison disponible pour le moment.</span>'}${dates.map((d,i)=>{const full=dayFull(d);return `<label><input type="radio" name="date" value="${iso(d)}" ${i===first?'checked':''} ${full?'disabled':''}><span>${cap(DAYS[d.getDay()]).slice(0,3)}. ${d.getDate()}</span></label>`}).join('')}</div><div class="slot-box" style="display:grid;gap:6px;margin-top:8px">${first>=0?slotPicker(iso(dates[first]),true):''}</div></div>
     <div class="err" data-err aria-live="polite"></div>
     <button class="ap-btn go" type="submit">Confirmer la commande</button>
   </form>`};
@@ -1436,12 +1475,12 @@ AV.orders=()=>{ const a=me(); if(!a) return `<p class="muted">Connectez-vous pou
   if(!os.length) return `<h2 style="font-size:1.6rem">Mes commandes</h2><p class="muted">Aucune commande pour l'instant.</p><button class="ap-btn go" data-act="a-tab" data-id="shop">Commander</button>`;
   const o=os[0], idx=o.status==='Annulée'?-1:STATUSES.indexOf(o.status);
   return `<h2 style="font-size:1.6rem">Mes commandes</h2>
-  <div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(o.id)}</b><span class="small muted">${o.source==='app'?'via l\'application':'via le site'}</span></div><span>Livraison ${fmtDate(fromIso(o.date))}</span>${o.status!=='Annulée'?estBox(estOrder(o),true):''}
+  <div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(o.id)}</b><span class="small muted">${o.source==='app'?'via l\'application':'via le site'}</span></div><span>Livraison ${whenTxt(o)}</span>${o.status!=='Annulée'?estBox(estOrder(o),true):''}
     ${o.status==='Annulée'?'<p class="msg ko">Commande annulée</p>':`<ol class="ap-timeline">${STATUSES.map((s,i)=>`<li class="${i<idx||(i===idx&&s==='Livrée')?'done':i===idx?'now':''}"><span><b>${s==='En attente'?'Commande reçue':s}</b>${s==='Livrée'&&o.payment==='Confirmé'?'<br><small class="muted">Payée · Fruwies crédités</small>':''}</span></li>`).join('')}</ol>`}
     <span class="small muted">Le statut est mis à jour par FRUWA depuis l'administration.</span>
     ${o.status==='Livrée'?`<span class="small"><b>Votre avis</b></span>${reviewBox(o)}`:''}
     ${o.items?`<button class="ap-btn ghost" data-act="reorder" data-id="${esc(o.id)}">Recommander la même chose</button>`:''}</div>
-  ${os.slice(1).map(x=>`<div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(x.id)}</b><span>${esc(x.status)}</span></div><span class="small muted">${fmtDate(fromIso(x.date))} · ${eur(paidProducts(x))}</span>${x.status==='Livrée'?reviewBox(x):''}${x.items?`<button class="link small" data-act="reorder" data-id="${esc(x.id)}" style="justify-self:start">Recommander</button>`:''}</div>`).join('')}`};
+  ${os.slice(1).map(x=>`<div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(x.id)}</b><span>${esc(x.status)}</span></div><span class="small muted">${whenTxt(x)} · ${eur(paidProducts(x))}</span>${x.status==='Livrée'?reviewBox(x):''}${x.items?`<button class="link small" data-act="reorder" data-id="${esc(x.id)}" style="justify-self:start">Recommander</button>`:''}</div>`).join('')}`};
 AV.fruwies=()=>{ const a=me(); if(!a) return `<p class="muted">Connectez-vous pour voir vos Fruwies.</p><button class="ap-btn green" data-act="a-tab" data-id="account">Se connecter</button>`;
   const b=balance(a.id), pct=b<0?0:b%100, hist=S.ledger.filter(t=>t.acc===a.id).slice().reverse();
   return `<h2 style="font-size:1.6rem">FRUWIES</h2>
@@ -1490,7 +1529,7 @@ AV.pro=()=>{ const m=staffMe();
     <form data-form="findOrder" novalidate style="display:grid;gap:6px"><div class="row"><input type="text" id="ap-pro-num" name="num" placeholder="N° de commande" autocomplete="off" aria-label="Numéro de commande"><button class="btn green sm" type="submit">OK</button></div><div class="err" data-err aria-live="polite"></div></form>
     ${o?`${ticketHTML(o)}${proActions(o)}<button class="link small" data-act="proClose" style="align-self:flex-start">Fermer ce ticket</button>`:''}
     <div class="ap-sec"><h3>Livraisons à faire</h3></div>
-    ${tour.length?`<div class="ap-list">${tour.map(x=>`<button data-act="proOpen" data-id="${esc(x.id)}"><span><b>${esc(x.id)}</b> · ${esc(x.city)}<br><span class="small muted">${fmtDate(fromIso(x.date))} · ${esc(x.status)}</span></span><span>›</span></button>`).join('')}</div>`:'<p class="muted small">Aucune livraison en attente.</p>'}
+    ${tour.length?`<div class="ap-list">${tour.map(x=>`<button data-act="proOpen" data-id="${esc(x.id)}"><span><b>${esc(x.id)}</b> · ${esc(x.city)}<br><span class="small muted">${whenTxt(x)} · ${esc(x.status)}</span></span><span>›</span></button>`).join('')}</div>`:'<p class="muted small">Aucune livraison en attente.</p>'}
     <p class="small muted">Maquette : seules les commandes passées dans ce navigateur apparaissent.</p>`};
 function appSheet(){ const A=AP(), p=sprod(A.sheet); if(!p) return ''; const g=A.pick, bp=prod(p.pid);
   return `<div class="ap-shade" data-act="a-close"></div><div class="ap-sheet ${A.anim?'anim':''}" role="dialog" aria-label="${esc(p.name)}">
@@ -1610,6 +1649,7 @@ document.addEventListener('click',async e=>{
     case 'closedAdd': { const v=$('#st-closed')?.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v||'')){ toast('Choisissez une date.'); return }
       S.settings.closed=cleanClosed([...(S.settings.closed||[]).filter(k=>k>=iso(new Date())),v]); applySettings(); const n=dayCount(v);
       if(await saveSettings()) toast(`${cap(fmtDate(fromIso(v)))} : pas de livraison${n?` (attention : ${n} commande${n>1?'s':''} déjà prévue${n>1?'s':''} ce jour-là)`:''}`); break }
+    case 'slotDel': S.settings.slots=cleanSlots(S.settings.slots).filter(x=>slotKey(x)!==id); applySettings(); if(await saveSettings()) toast('Créneau retiré'); break;
     case 'closedDel': S.settings.closed=(S.settings.closed||[]).filter(k=>k!==id); applySettings(); if(await saveSettings()) toast('Jour rouvert'); break;
     case 'reorder': { const r=reorder(o); if(!r.ok){ toast(r.err); return } toast(r.n?`${r.n} produit${r.n>1?'s':''} ajouté${r.n>1?'s':''} au panier${r.skip.length?` · indisponible : ${r.skip.join(', ')}`:''}`:`Ces produits ne sont plus disponibles : ${r.skip.join(', ')}`); if(route.cur==='app'){ if(r.n) A.tab='cart'; break } if(r.n){ save(); location.hash='#panier'; return } break }
     case 'rate': { const ro=S.orders.find(x=>x.id===id); if(!ro||ro.status!=='Livrée'){ toast('Vous pourrez donner votre avis après la livraison.'); return }
@@ -1678,6 +1718,7 @@ document.addEventListener('click',async e=>{
   }
   save(); render(true);
 });
+document.addEventListener('change',e=>{ const t=e.target; if(t?.name!=='date') return; const f=t.closest('#checkout,#ap-checkout'), box=f?.querySelector('.slot-box'); if(box) box.innerHTML=slotPicker(t.value,f.id==='ap-checkout') });
 document.addEventListener('change',async e=>{
   const a=e.target.closest('[data-act]'); if(!a||a.tagName==='BUTTON') return;
   const id=a.dataset.id, p=prod(id), o=S.orders.find(x=>x.id===id);
@@ -1826,6 +1867,12 @@ document.addEventListener('submit',async e=>{
     if([s.minOrder,s.freeFrom,s.cutoff,s.capacity,s.baseFee,s.perKm,s.maxFee].some(x=>!(x>=0))||(s.flatFee!=null&&!(s.flatFee>=0))||s.cutoff>23||s.capacity<1||s.dayCaps.some(v=>v!==null&&!(v>=0))) return fail('Vérifiez les valeurs : elles doivent être des nombres positifs.');
     S.settings=s; applySettings(); render(true); if(await saveSettings()) toast('Règles enregistrées, sur le site et l\'application'); save(); return;
   }
+  if(form==='addSlot'){ const from=F('from'), to=F('to'), c=F('cap'), days=[...f.querySelectorAll('[name=sd]:checked')].map(x=>+x.value);
+    if(!HM.test(from)||!HM.test(to)) return fail('Indiquez l\'heure de début et de fin.');
+    if(from>=to) return fail('L\'heure de fin doit être après l\'heure de début.');
+    if(c!==''&&!(+c>=1&&Number.isInteger(+c))) return fail('Le maximum doit être un nombre entier (1 ou plus), ou vide.');
+    const cur=cleanSlots(S.settings.slots); if(cur.some(x=>slotKey(x)===from+'-'+to)) return fail('Ce créneau existe déjà : retirez-le pour le modifier.');
+    S.settings.slots=cleanSlots([...cur,{from,to,days,cap:c===''?null:+c}]); applySettings(); render(true); if(await saveSettings()) toast(`Créneau ${slotTxt(from+'-'+to)} ajouté`); save(); return }
   if(form==='addZone'){ const name=F('name'), cps=F('cps').split(/[,\s]+/).filter(Boolean);
     if(!name||!cps.length||cps.some(c=>!/^\d{5}$/.test(c))) return fail('Indiquez une commune et des codes postaux à 5 chiffres.');
     S.settings.zones.push({name,cps}); applySettings(); render(true); if(await saveSettings()) toast(`${name} ajoutée aux zones`); save(); return }
@@ -1839,7 +1886,7 @@ document.addEventListener('submit',async e=>{
     if(!city) return fail('Ce code postal n\'est pas dans notre zone de livraison.');
     const date=f.querySelector('[name=date]:checked'); if(!date) return fail('Choisissez un jour.');
     const notes=F('notes'), repl=F('repl');
-    const r=createOrder({accId:a.id,cart:S.cart,date:date.value,address,city,cp,phone:a.phone,pay:f.querySelector('[name=pay]:checked').value,fwUse:S.fwUse||0,promoCode:S.promoApplied,fee:null,source:'app',notes,repl});
+    const r=createOrder({accId:a.id,cart:S.cart,date:date.value,slot:f.querySelector('[name=slot]:checked')?.value||'',address,city,cp,phone:a.phone,pay:f.querySelector('[name=pay]:checked').value,fwUse:S.fwUse||0,promoCode:S.promoApplied,fee:null,source:'app',notes,repl});
     if(!r.ok) return fail(r.err);
     if(typeof CL!=='undefined'&&CL.on){ const ci=await cloudInsert(r.order); if(ci&&ci.rejected) return fail(ci.rejected); if(!ci) toast('Commande enregistrée sur ce téléphone : elle sera envoyée dès que la connexion revient.') }
     if(sel==='new'||!a.addresses.length) a.addresses.push({id:'ad'+Date.now().toString(36),address,cp,city,notes}); else { const ad=a.addresses.find(x=>x.id===sel); if(ad) ad.notes=notes }
@@ -1852,7 +1899,7 @@ document.addEventListener('submit',async e=>{
     if(!addr) return errEl.textContent='Indiquez votre adresse.';
     const date=document.querySelector('[name=date]:checked'); if(!date) return errEl.textContent='Choisissez un jour de livraison.';
     const a=me(), city=g('co-city'), notes=($('#co-notes')?.value||'').trim(), repl=document.querySelector('[name=repl]:checked')?.value;
-    const r=createOrder({accId:a.id,cart:S.cart,date:date.value,address:addr,city,cp,phone:a.phone,pay:document.querySelector('[name=pay]:checked').value,fwUse:S.fwUse||0,promoCode:S.promoApplied,fee:freeBy(totals().sub)?0:null,source:'site',notes,repl});
+    const r=createOrder({accId:a.id,cart:S.cart,date:date.value,slot:document.querySelector('#checkout [name=slot]:checked')?.value||'',address:addr,city,cp,phone:a.phone,pay:document.querySelector('[name=pay]:checked').value,fwUse:S.fwUse||0,promoCode:S.promoApplied,fee:freeBy(totals().sub)?0:null,source:'site',notes,repl});
     if(!r.ok) return errEl.textContent=r.err;
     if(typeof CL!=='undefined'&&CL.on){ const ci=await cloudInsert(r.order); if(ci&&ci.rejected) return errEl.textContent=ci.rejected; if(!ci) toast('Commande enregistrée : elle sera envoyée dès que la connexion revient.') }
     const ex=a.addresses.find(x=>x.address===addr&&x.cp===cp); if(ex) ex.notes=notes; else a.addresses.push({id:'ad'+Date.now().toString(36),address:addr,cp,city,notes});
@@ -1868,9 +1915,9 @@ document.addEventListener('submit',async e=>{
 var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:null,shopAt:null,shopBusy:false};
 /* Produits, catalogues, codes promo et réglages : une seule fiche en ligne (table shop), lue par tous,
    modifiée seulement par l'administrateur. Les prix d'achat sont à part (table shop_private, admin seulement). */
-function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings;
+function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings;
   return {products:S.products.map(p=>({...cleanProduct(p),id:p.id})),cats:S.cats.map(c=>({id:c.id,name:c.name,order:c.order??0,active:c.active!==false})),
-    promos:S.promos.map(x=>({...x})),settings:{open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}} }
+    promos:S.promos.map(x=>({...x})),settings:{open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}} }
 function applyShop(d){
   if(Array.isArray(d.products)&&d.products.length) S.products=d.products.map(x=>({...x})).sort((a,b)=>(a.order??999)-(b.order??999));
   if(Array.isArray(d.cats)&&d.cats.length) S.cats=d.cats.map(x=>({...x}));
@@ -2043,7 +2090,7 @@ async function cloudAttach(user){
 /* Une commande part au serveur avec seulement les produits, quantités et choix du client.
    Le serveur (fonction place_order) recalcule prix, réductions, Fruwies et livraison : ses chiffres font foi. */
 const orderRequest=o=>({items:(o.items||[]).map(it=>({id:it.id,unit:it.unit,q:it.q})),baskets:(o.baskets||[]).map(b=>({id:b.id,q:b.q})),
-  date:o.date,address:o.address,city:o.city,cp:o.cp,phone:o.phone,pay:o.pay,notes:o.notes,repl:o.repl,promo:o.promo||'',fwUse:o.fwUse||0,source:o.source});
+  date:o.date,slot:o.slot||'',address:o.address,city:o.city,cp:o.cp,phone:o.phone,pay:o.pay,notes:o.notes,repl:o.repl,promo:o.promo||'',fwUse:o.fwUse||0,source:o.source});
 const isNetErr=e=>/fetch|network|load failed|timeout/i.test(String(e?.message||e||''))&&!e?.code;
 function undoLocalOrder(o){
   S.orders=S.orders.filter(x=>x!==o); S.ledger=S.ledger.filter(t=>t.order!==o.id); S.notifs=S.notifs.filter(n=>!String(n.text||'').includes(o.id));
@@ -2069,7 +2116,7 @@ const GONE='compte-supprime';   // commandes gardées pour la comptabilité d'un
 async function cloudPull(){
   if(!CL.on||!CL.user||CL.busy) return; CL.busy=true;
   try{
-    for(const o of S.orders.filter(x=>x.cloudPending&&x.acc===CL.user.id)){ const r=await cloudInsert(o); if(r&&r.rejected){ notify(o.acc,`Votre commande du ${fmtDate(fromIso(o.date))} n'a pas pu être envoyée : ${r.rejected}`); toast(r.rejected) } }
+    for(const o of S.orders.filter(x=>x.cloudPending&&x.acc===CL.user.id)){ const r=await cloudInsert(o); if(r&&r.rejected){ notify(o.acc,`Votre commande du ${whenTxt(o)} n'a pas pu être envoyée : ${r.rejected}`); toast(r.rejected) } }
     const {data,error}=await CL.sb.from('orders').select('*').order('id'); if(error) throw error;
     const remote=data.map(row=>{ const o={...row.data}; o.rid=Number(row.id); o.id='F-'+(1000+Number(row.id)); o.acc=row.user_id||GONE; o.status=row.status; delete o.cloudPending; return o });
     if(remote.some(o=>o.acc===GONE)&&!acct(GONE)) S.accounts.push({id:GONE,name:'Compte supprimé',email:'',phone:'',pw:null,code:null,referredBy:null,welcomeUsed:true,addresses:[],deleted:true,created:''});

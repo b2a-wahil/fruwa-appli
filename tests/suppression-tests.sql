@@ -107,3 +107,37 @@ select t_as('cours');
 select t_ok((select (t_cmd(d3)->>'id') is not null from t_d), 'jour rouvert : commande acceptée');
 select t_as('postgres');
 \echo '== Limites par jour : tests passés =='
+
+\echo '== Créneaux horaires =='
+select t_as('postgres');
+create temp table t_s as select t_date(5)::date as d5, t_date(0)::date as d0;
+grant select on t_s to authenticated;
+update public.orders set status = 'Annulée' where data->>'date' in (select unnest(array[d5, d0])::text from t_s);
+-- d5 : « 18:00-20:00 » max 1 et « 20:00-21:30 » sans max ; un créneau réservé à un autre jour ; d0 : aucun créneau
+update public.shop set data = jsonb_set(data, '{settings,slots}', (select jsonb_build_array(
+  jsonb_build_object('from', '18:00', 'to', '20:00', 'days', jsonb_build_array(extract(dow from d5)::int), 'cap', 1),
+  jsonb_build_object('from', '20:00', 'to', '21:30', 'days', '[]'::jsonb, 'cap', null),
+  jsonb_build_object('from', '09:00', 'to', '10:00', 'days', jsonb_build_array(((extract(dow from d5)::int + 1) % 7)), 'cap', null)) from t_s)) where id = 1;
+-- d0 : un seul créneau (celui sans jour), on le retire pour d0 en le limitant à d5
+update public.shop set data = jsonb_set(data, '{settings,slots,1,days}', (select jsonb_build_array(extract(dow from d5)::int) from t_s)) where id = 1;
+create or replace function t_slot(d date, k text) returns jsonb language sql as $$
+  select t_order(('{"items":[{"id":"pomme","unit":"kg","q":1000}],"date":"' || d || '","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"'
+    || coalesce(',"slot":' || to_json(k)::text, '') || '}')::jsonb) $$;
+grant execute on function t_slot(date, text) to authenticated;
+select t_as('cours');
+select t_fail('select t_slot(d5, null) from t_s', 'Choisissez un créneau', 'jour avec créneaux : commande sans créneau refusée');
+select t_fail($$select t_slot(d5, '09:00-10:00') from t_s$$, 'Choisissez un créneau', 'créneau d''un autre jour refusé');
+select t_fail($$select t_slot(d5, '18:00-19:00') from t_s$$, 'Choisissez un créneau', 'créneau inventé refusé');
+select t_ok((select t_slot(d5, '18:00-20:00')->'data'->>'slot' = '18:00-20:00' from t_s), 'créneau valide : commande acceptée, créneau enregistré');
+select t_fail($$select t_slot(d5, '18:00-20:00') from t_s$$, 'Ce créneau est complet', 'créneau limité à 1 : la deuxième commande est refusée');
+select t_as('postgres'); update public.shop set data = jsonb_set(data, '{settings,capacity}', '5') where id = 1;
+select t_as('cours');
+select t_ok((select t_slot(d5, '20:00-21:30')->'data'->>'slot' = '20:00-21:30' from t_s), 'autre créneau du même jour : accepté');
+select t_ok((select t_slot(d0, '20:00-21:30')->'data'->>'slot' = '' from t_s), 'jour sans créneau : le créneau envoyé est ignoré');
+select t_ok((select t_slot(d0, null)->'data'->>'slot' = '' from t_s), 'jour sans créneau : commande acceptée sans créneau');
+select t_as('postgres'); update public.orders set status = 'Annulée' where user_id = '00000000-0000-0000-0000-0000000000f4' and data->>'slot' = '18:00-20:00';
+select t_as('cours');
+select t_ok((select t_slot(d5, '18:00-20:00')->'data'->>'slot' = '18:00-20:00' from t_s), 'commande annulée : la place du créneau se libère');
+select t_as('postgres');
+update public.shop set data = data #- '{settings,slots}' where id = 1;
+\echo '== Créneaux : tests passés =='
