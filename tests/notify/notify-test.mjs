@@ -62,6 +62,13 @@ ok(new Set(apple.map(x=>x.jwt)).size===1,'un seul jeton Apple réutilisé pour t
 reset(); clear(); r=await call('tok-admin',{action:'status',order_id:5});
 ok(apple.length===2&&apple.every(x=>T.push_native.concat({token:'dead'.repeat(16),user_id:C}).find(n=>n.token===x.token)?.user_id===C)&&web.length===1&&web[0].to.endsWith('/client'),'commande en route : seuls les appareils du client sont prévenus');
 ok(/F-1005 est en route/.test(apple[0]?.body.aps.alert.body||''),'texte : « '+(apple[0]?.body.aps.alert.body||'')+' »');
+// 3b. « J'arrive » : seulement le client, seulement si la commande est en livraison
+clear(); r=await call('tok-admin',{action:'arrive',order_id:5});
+ok(apple.length>0&&web.length===1&&/livreur arrive dans quelques minutes \(commande F-1005\)/.test(apple[0]?.body.aps.alert.body||''),'« J\'arrive » : texte « '+(apple[0]?.body.aps.alert.body||'')+' » envoyé au client seul');
+clear(); r=await call('tok-client',{action:'arrive',order_id:5});
+ok(r.status===403&&apple.length===0,'« J\'arrive » : un client ne peut pas l\'envoyer');
+clear(); r=await call('tok-admin',{action:'arrive',order_id:6});
+ok(r.body.sent===0&&apple.length===0,'« J\'arrive » : rien si la commande n\'est pas en livraison');
 // 4. Commande d'un compte supprimé : personne
 clear(); r=await call('tok-admin',{action:'status',order_id:6});
 ok(r.body.sent===0&&apple.length===0&&web.length===0,'commande d\'un compte supprimé : aucune notification');

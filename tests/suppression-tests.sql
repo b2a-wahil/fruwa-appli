@@ -141,3 +141,41 @@ select t_ok((select t_slot(d5, '18:00-20:00')->'data'->>'slot' = '18:00-20:00' f
 select t_as('postgres');
 update public.shop set data = data #- '{settings,slots}' where id = 1;
 \echo '== Créneaux : tests passés =='
+
+\echo '== Stock par jour de livraison =='
+select t_as('postgres');
+update public.orders set status = 'Annulée' where data->>'date' in (select unnest(array[d0, d5])::text from t_s);
+-- pommes : 2,5 kg au plus par jour (les melons pris à la pièce comptent par leur poids moyen) ; ananas : 3 pièces
+update public.shop set data = jsonb_set(data, '{products}', (select jsonb_agg(case x->>'id' when 'pomme' then x || '{"dayMax":2500}' when 'ananas' then x || '{"dayMax":3}'
+  when 'melon' then x || '{"dayMax":2000}' else x end) from jsonb_array_elements(data->'products') x)) where id = 1;
+create or replace function t_items(d date, items text) returns jsonb language sql as $$
+  select t_order(('{"items":' || items || ',"date":"' || d || '","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"}')::jsonb) $$;
+grant execute on function t_items(date, text) to authenticated;
+select t_as('cours');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_ok((select (t_items(d0, '[{"id":"pomme","unit":"kg","q":1000}]')->>'id') is not null from t_s), 'pommes : 1 kg accepté (max 2,5 kg)');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_ok((select (t_items(d0, '[{"id":"pomme","unit":"kg","q":1000}]')->>'id') is not null from t_s), 'pommes : encore 1 kg accepté');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_fail($$select t_items(d0, '[{"id":"pomme","unit":"kg","q":1000}]') from t_s$$, 'il ne reste que 500 g', 'pommes : 1 kg de plus refusé, il reste 500 g');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_ok((select (t_items(d0, '[{"id":"pomme","unit":"kg","q":500}]')->>'id') is not null from t_s), 'pommes : les 500 g restants acceptés');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_fail($$select t_items(d0, '[{"id":"pomme","unit":"kg","q":100}]') from t_s$$, 'plus disponible pour ce jour', 'pommes : plus rien ce jour-là');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_ok((select (t_items(d5, '[{"id":"pomme","unit":"kg","q":1000}]')->>'id') is not null from t_s), 'pommes : un autre jour reste possible');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_ok((select (t_items(d0, '[{"id":"ananas","unit":"piece","q":3}]')->>'id') is not null from t_s), 'ananas : 3 pièces acceptées (max 3)');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_fail($$select t_items(d0, '[{"id":"ananas","unit":"piece","q":1}]') from t_s$$, 'Ananas : plus disponible', 'ananas : la 4e pièce refusée');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_fail($$select t_items(d0, '[{"id":"melon","unit":"piece","q":3}]') from t_s$$, 'il ne reste que 2 kg', 'melon pris à la pièce : 3 × 1 kg prévus refusés (max 2 kg)');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_ok((select (t_items(d0, '[{"id":"melon","unit":"piece","q":2}]')->>'id') is not null from t_s), 'melon pris à la pièce : 2 × 1 kg acceptés');
+select t_as('postgres'); update public.orders set status = 'Annulée' where data->>'date' in (select d0::text from t_s) and data->'items'->0->>'id' = 'pomme' and data->'items'->0->>'q' = '500';
+select t_as('cours');
+select t_as('postgres'); update public.orders set status = 'À préparer' where user_id = '00000000-0000-0000-0000-0000000000f4' and status = 'En attente'; select t_as('cours');
+select t_ok((select (t_items(d0, '[{"id":"pomme","unit":"kg","q":500}]')->>'id') is not null from t_s), 'commande annulée : la quantité se libère');
+select t_as('postgres');
+update public.shop set data = jsonb_set(data, '{products}', (select jsonb_agg(x - 'dayMax') from jsonb_array_elements(data->'products') x)) where id = 1;
+\echo '== Stock par jour : tests passés =='

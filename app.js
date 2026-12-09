@@ -105,7 +105,7 @@ async function writeDoc(path,data){
   catch(e){ toast(e.code==='invalid_argument'?'Modification refusée : réservée à l\'administrateur.':'Enregistrement impossible, réessayez.'); return false }
 }
 async function deleteDoc(path){ if(typeof CL!=='undefined'&&CL.on) return cloudShopPush(path); if(!SH.db){ save(); return true } try{ await SH.db.doc(path).delete(); return true }catch(e){ toast('Suppression impossible.'); return false } }
-const cleanProduct=p=>({name:p.name,cat:p.cat,unit:p.unit==='piece'?'piece':'kg',sub:p.sub||'',origin:p.origin||'',pk:p.pk>0?p.pk:null,pp:p.pp>0?p.pp:null,pw:p.pw>0?Math.round(p.pw):null,img:okImg(p.img)?p.img:null,color:p.color||'#9AA59C',shape:p.shape||'round',visible:p.visible!==false,out:!!p.out,featured:!!p.featured,order:p.order??999});
+const cleanProduct=p=>({name:p.name,cat:p.cat,unit:p.unit==='piece'?'piece':'kg',sub:p.sub||'',origin:p.origin||'',pk:p.pk>0?p.pk:null,pp:p.pp>0?p.pp:null,pw:p.pw>0?Math.round(p.pw):null,img:okImg(p.img)?p.img:null,color:p.color||'#9AA59C',shape:p.shape||'round',visible:p.visible!==false,out:!!p.out,dayMax:p.dayMax>0?Math.round(p.dayMax):null,featured:!!p.featured,order:p.order??999});
 /* Photos produits : recadrées en carré, réduites (800 px en ligne, 360 px en démo) et compressées en JPEG */
 function squareJpeg(file,size,q){ return new Promise((res,rej)=>{ const u=URL.createObjectURL(file), im=new Image();
   im.onload=()=>{ try{ const s=Math.min(im.naturalWidth,im.naturalHeight), c=document.createElement('canvas'); c.width=c.height=Math.min(size,s); const x=c.getContext('2d');
@@ -227,6 +227,13 @@ const dayCount=d=>S.orders.filter(o=>o.date===(typeof d==='string'?d:iso(d))&&o.
 const dayFull=d=>dayCount(d)>=capFor(d);
 const openDates=()=>deliveryDates().filter(d=>capFor(d)>0);
 /* Créneaux horaires : réglés par l'administrateur (heure de début, de fin, jours, nombre max de commandes) */
+/* Stock par jour de livraison : dayMax en grammes (produit vendu au poids) ou en pièces (produit vendu seulement à la pièce) */
+const limKg=p=>p.pk>0;
+const limTxt=(p,n)=>limKg(p)?kg(n):`${n} pièce${n>1?'s':''}`;
+function itemUse(p,it){ if(limKg(p)) return it.unit==='kg'?(+it.q||0):(+it.q||0)*(+(it.pw||p.pw)||0); return it.unit==='piece'?(+it.q||0):0 }
+const dayUsed=(p,d)=>S.orders.filter(o=>o.date===d&&o.status!=='Annulée').reduce((s,o)=>s+(o.items||[]).filter(it=>it.id===p.id).reduce((t,it)=>t+itemUse(p,it),0),0);
+function stockCheck(items,d){ for(const p of S.products){ if(!(p.dayMax>0)) continue; const need=items.filter(it=>it.id===p.id).reduce((t,it)=>t+itemUse(p,it),0); if(!need) continue;
+  const left=Math.max(0,p.dayMax-dayUsed(p,d)); if(need>left) return {ok:false,err:left>0?`${p.name} : il ne reste que ${limTxt(p,left)} pour ce jour. Réduisez la quantité ou choisissez un autre jour.`:`${p.name} : plus disponible pour ce jour. Choisissez un autre jour ou retirez-le du panier.`} } return {ok:true} }
 const WD=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
 const HM=/^([01]\d|2[0-3]):[0-5]\d$/;
 const cleanSlots=a=>(Array.isArray(a)?a:[]).filter(x=>x&&HM.test(x.from)&&HM.test(x.to)&&x.from<x.to).slice(0,20)
@@ -368,6 +375,7 @@ function createOrder({accId,cart,date,slot='',address='',city='',cp='',phone='',
     fwUse,fwDisc,fee:feeCalc,refunded:0,status:'En attente',payment:'En attente',first:activeOrders(accId).length===0,
     items:t.ps.map(l=>({id:l.p.pid,name:l.p.name,unit:l.p.unit==='piece'?'piece':'kg',q:l.g,c:l.c,...(l.p.est?{est:true,pkg:l.p.pkg,pw:l.p.pw}:{})})),baskets:t.bs.map(l=>({id:l.b.id,q:l.q})),
     notes:String(notes||'').trim().slice(0,200),repl:REPL.includes(repl)?repl:REPL[2],email:a.email};
+  const sk=stockCheck(o.items,date); if(!sk.ok){ S.seq--; return sk }
   S.orders.push(o);
   if(o.welcome) a.welcomeUsed=true;
   if(fwUse){ addTx({acc:accId,type:T.USE,delta:-fwUse,order:o.id,reason:`Réduction de ${eur(fwDisc)} sur la commande ${o.id}`,key:'use:'+o.id});
@@ -996,7 +1004,7 @@ V.confidentialite=()=>`<div class="block legal">${legalHead('Confidentialité et
   <h2>Cookies</h2><p>Le site n'utilise que ce qui est nécessaire à son fonctionnement : votre panier et votre connexion. Aucun cookie publicitaire ni de mesure d'audience. Si cela change, nous vous demanderons votre accord.</p></div>`;
 
 /* ================= ADMINISTRATION ================= */
-function adminTabs(){ const tabs=[['commandes','Commandes'],['livraisons','Livraisons'],['achats','Liste d\'achats'],['tournee','Tournée'],['recettes','Livre des recettes'],['catalogues','Catalogues'],['produits','Produits'],['paniers','Paniers'],['promos','Codes promo'],['clients','Clients et Fruwies'],['avis','Avis'],['equipe','Équipe'],['reglages','Réglages']];
+function adminTabs(){ const tabs=[['bord','Tableau de bord'],['commandes','Commandes'],['livraisons','Livraisons'],['achats','Liste d\'achats'],['tournee','Tournée'],['recettes','Livre des recettes'],['catalogues','Catalogues'],['produits','Produits'],['paniers','Paniers'],['promos','Codes promo'],['clients','Clients et Fruwies'],['avis','Avis'],['equipe','Équipe'],['reglages','Réglages']];
   return `<div class="tabs" role="group" aria-label="Rubriques">${tabs.map(([k,l])=>`<button data-act="adminTab" data-id="${k}" aria-pressed="${S.adminTab===k}">${l}</button>`).join('')}</div>` }
 V.admin=()=>{
   if(!isStaffAdmin()) return `<div class="block narrow">${H1('Espace administrateur')}<p class="msg info">Connectez-vous avec un compte administrateur dans l'Espace pro.</p><a class="btn green" href="#pro" style="justify-self:start">Aller à l'Espace pro</a></div>`;
@@ -1011,7 +1019,7 @@ V.admin=()=>{
       <div><span class="muted small">Panier moyen</span><b class="num">${live.length?eur(Math.round(live.reduce((s,o)=>s+o.sub,0)/live.length)):'—'}</b></div>
       <div><span class="muted small">Codes promo actifs</span><b class="num">${S.promos.filter(p=>p.active).length}</b></div>
     </div>${adminTabs()}`;
-  return `<div class="block">${head}${({commandes:adCommandes,livraisons:proTool,achats:adAchats,tournee:adTournee,recettes:adRecettes,avis:adAvis,catalogues:adCatalogues,produits:adProduits,paniers:adPaniers,promos:adPromos,clients:adClients,equipe:adEquipe,reglages:adReglages}[S.adminTab]||adCommandes)()}</div>`;
+  return `<div class="block">${head}${({bord:adBord,commandes:adCommandes,livraisons:proTool,achats:adAchats,tournee:adTournee,recettes:adRecettes,avis:adAvis,catalogues:adCatalogues,produits:adProduits,paniers:adPaniers,promos:adPromos,clients:adClients,equipe:adEquipe,reglages:adReglages}[S.adminTab]||adCommandes)()}</div>`;
 };
 /* Téléphone du client, cliquable pour l'appeler (celui de la commande, sinon celui du compte) */
 function telLink(o){ const t=String(o?.phone||acct(o?.acc)?.phone||'').trim(); if(!t) return '<span class="muted">pas de numéro</span>';
@@ -1072,6 +1080,38 @@ function adTournee(){
     <div class="share noprint"><button class="btn green sm" data-act="copyTournee">Copier la tournée</button><button class="btn ghost sm" data-act="print">Imprimer</button></div>`
   :'<div class="panel"><p class="muted">Aucune livraison ce jour-là.</p></div>'}`;
 }
+/* Tableau de bord : chiffres de l'activité, prochaines livraisons, stock limité, meilleures ventes */
+function adBord(){
+  const now=new Date(), today=iso(now), d7=new Date(now); d7.setDate(d7.getDate()-6); const from7=iso(d7), month=today.slice(0,7);
+  const live=S.orders.filter(o=>o.status!=='Annulée'), rec=recettes();
+  const per=test=>{ const os=live.filter(o=>test(String(o.created||'').slice(0,10))), cash=rec.filter(r=>test(String(r.at).slice(0,10))).reduce((s,r)=>s+r.amount,0);
+    return {n:os.length,cash,avg:os.length?Math.round(os.reduce((s,o)=>s+(o.sub||0),0)/os.length):0} };
+  const P=[['Aujourd\'hui',per(k=>k===today)],['7 derniers jours',per(k=>k>=from7&&k<=today)],[cap(MONTHS[now.getMonth()])+' '+now.getFullYear(),per(k=>k.slice(0,7)===month)]];
+  const todo=live.filter(o=>o.status==='En attente').length, prep=live.filter(o=>o.status==='À préparer').length, unpaid=live.filter(o=>o.status==='Livrée'&&o.payment!=='Confirmé').length;
+  const days=[...new Set(deliveryDates().map(iso).concat(live.filter(o=>o.date>=today).map(o=>o.date)))].sort().slice(0,7);
+  const slotsLine=d=>{ const xs=slotsFor(d); return xs.length?xs.map(x=>`${slotTxt(slotKey(x))} : ${slotCount(d,slotKey(x))}${x.cap!=null?' / '+x.cap:''}`).join('<br>'):'<span class="muted">—</span>' };
+  const lim=S.products.filter(p=>p.dayMax>0), ld=days.slice(0,3);
+  const since=new Date(now); since.setDate(since.getDate()-29); const s30=iso(since), top={};
+  live.filter(o=>String(o.created||'').slice(0,10)>=s30).forEach(o=>(o.items||[]).forEach(it=>{ const t=top[it.id]||(top[it.id]={name:it.name,g:0,pc:0,c:0,n:0});
+    if(it.unit==='kg') t.g+=+it.q||0; else t.pc+=+it.q||0; t.c+=+it.c||0; t.n++ }));
+  const best=Object.values(top).sort((a,b)=>b.c-a.c).slice(0,10), maxC=best[0]?.c||1;
+  return `<p class="small muted">Vue d'ensemble de l'activité. « Encaissé » vient du livre des recettes (livraisons encaissées) ; « Commandes » compte les commandes reçues, hors annulées.</p>
+  <div class="bord-per">${P.map(([l,x])=>`<div class="panel"><h3>${l}</h3><div class="kpis k3"><div><span class="muted small">Encaissé</span><b class="num">${eur(x.cash)}</b></div><div><span class="muted small">Commandes</span><b class="num">${x.n}</b></div><div><span class="muted small">Panier moyen</span><b class="num">${x.n?eur(x.avg):'—'}</b></div></div></div>`).join('')}</div>
+  ${todo||prep||unpaid?`<div class="panel"><h3>À faire</h3>${todo?`<p>📥 <b>${todo}</b> commande${todo>1?'s':''} en attente <button class="link small" data-act="adminTab" data-id="commandes">Voir</button></p>`:''}${prep?`<p>🧺 <b>${prep}</b> commande${prep>1?'s':''} à préparer</p>`:''}${unpaid?`<p>💶 <b>${unpaid}</b> livraison${unpaid>1?'s':''} pas encore encaissée${unpaid>1?'s':''}</p>`:''}</div>`:''}
+  <h2>Prochaines livraisons</h2>
+  <div class="tablewrap"><table><thead><tr><th>Jour</th><th>Commandes</th><th>Créneaux</th><th>À encaisser</th><th></th></tr></thead><tbody>
+    ${days.map(d=>{ const os=live.filter(o=>o.date===d), c=capFor(fromIso(d)), due=os.filter(o=>o.payment!=='Confirmé').reduce((s,o)=>s+amountDue(o).total,0);
+      return `<tr><td><b>${cap(fmtDate(fromIso(d)))}</b></td><td class="num">${c<=0?'<span class="muted">pas de livraison</span>'+(os.length?` (${os.length})`:''):`${os.length} / ${c}${os.length>=c?' <span class="pill off">complet</span>':''}`}</td><td class="small">${slotsLine(d)}</td><td class="num">${os.length?eur(due):'—'}</td>
+      <td>${os.length?`<button class="link small" data-act="bordGo" data-id="achats|${d}">Liste d'achats</button> · <button class="link small" data-act="bordGo" data-id="tournee|${d}">Tournée</button>`:''}</td></tr>` }).join('')}
+  </tbody></table></div>
+  ${lim.length?`<h2>Stock limité par jour</h2><div class="tablewrap"><table><thead><tr><th>Produit</th>${ld.map(d=>`<th>${cap(fmtDate(fromIso(d)))}</th>`).join('')}</tr></thead><tbody>
+    ${lim.map(p=>`<tr><td><b>${esc(p.name)}</b> <span class="small muted">max ${limTxt(p,p.dayMax)}</span></td>${ld.map(d=>{ const u=dayUsed(p,d); return `<td class="num">${limTxt(p,u)}${u>=p.dayMax?' <span class="pill off">épuisé ce jour</span>':''}</td>` }).join('')}</tr>`).join('')}
+  </tbody></table></div>`:''}
+  <h2>Meilleures ventes · 30 derniers jours</h2>
+  ${best.length?`<div class="tablewrap"><table><thead><tr><th>Produit</th><th>Quantité</th><th>Commandes</th><th>Ventes</th></tr></thead><tbody>
+    ${best.map(t=>`<tr><td><b>${esc(t.name)}</b></td><td class="num">${[t.g?kg(t.g):'',t.pc?`${t.pc} pièce${t.pc>1?'s':''}`:''].filter(Boolean).join(' + ')}</td><td class="num">${t.n}</td><td class="num"><span class="bord-bar" style="width:${Math.max(4,Math.round(t.c/maxC*90))}px"></span>${eur(t.c)}</td></tr>`).join('')}
+  </tbody></table></div><p class="small muted">Montants des produits au moment de la commande (avant pesée et réductions). Les paniers ne sont pas comptés ici.</p>`:'<div class="panel"><p class="muted">Pas encore de ventes sur les 30 derniers jours.</p></div>'}`;
+}
 /* Livre des recettes : chaque encaissement, dans l'ordre (obligatoire en micro-entreprise) */
 function recettes(){
   const out=[];
@@ -1118,7 +1158,7 @@ function adProduits(){
       <label class="f" for="np-buy">Prix d'achat au kilo (€)<input type="number" id="np-buy" name="buy" step="0.01" min="0"></label>
       <label class="f" for="np-buyp">Prix d'achat à la pièce (€)<input type="number" id="np-buyp" name="buyp" step="0.01" min="0"></label>
     </div><div class="err" data-err aria-live="polite"></div><button class="btn green sm" type="submit" style="justify-self:start">Ajouter le produit</button></form>
-    <div class="tablewrap"><table><thead><tr><th>Produit</th><th>Photo</th><th>Catalogue</th><th>Sous-catégorie</th><th>Origine</th><th>Achat €/kg</th><th>Vente €/kg</th><th>Achat €/pièce</th><th>Vente €/pièce</th><th>Poids moyen d'une pièce (g)</th><th>Marge brute</th><th>Affiché d'abord</th><th>Visible</th><th>Épuisé</th><th>En avant</th><th></th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th>Produit</th><th>Photo</th><th>Catalogue</th><th>Sous-catégorie</th><th>Origine</th><th>Achat €/kg</th><th>Vente €/kg</th><th>Achat €/pièce</th><th>Vente €/pièce</th><th>Poids moyen d'une pièce (g)</th><th>Marge brute</th><th>Affiché d'abord</th><th>Visible</th><th>Épuisé</th><th>Max par jour de livraison</th><th>En avant</th><th></th></tr></thead><tbody>
     ${S.products.map(p=>{const buy=S.costs[p.id], buyp=S.costs[p.id+PC], money=c=>c!=null?(c/100).toFixed(2):'', mg=(sell,b,u)=>sell>0&&b!=null?`${eur(sell-b)}/${u} · ${Math.round((sell-b)/sell*100)} %`:'';
       const marg=[mg(p.pk,buy,'kg'),mg(p.pp,buyp,'pièce')].filter(Boolean).join('<br>');return `<tr><td>${esc(p.name)}</td>
       <td><div class="adm-photo"><span class="th">${pic(p,36)}</span><label class="btn ghost sm" for="img-${p.id}">${S.imgBusy===p.id?'Envoi…':okImg(p.img)?'Changer':'Ajouter une photo'}<input type="file" id="img-${p.id}" accept="image/*" data-act="pimg" data-id="${p.id}" hidden ${S.imgBusy?'disabled':''}></label>${okImg(p.img)?`<button class="link small danger" type="button" data-act="pimgdel" data-id="${p.id}">Retirer</button>`:''}</div></td>
@@ -1134,10 +1174,11 @@ function adProduits(){
       <td><select id="un-${p.id}" data-act="punit" data-id="${p.id}" aria-label="Mode affiché d'abord pour ${esc(p.name)}" ${modesOf(p).length<2?'disabled':''}><option value="kg" ${defMode(p)==='kg'?'selected':''}>au poids</option><option value="piece" ${defMode(p)==='piece'?'selected':''}>à la pièce</option></select></td>
       <td><input type="checkbox" id="vis-${p.id}" data-act="pvis" data-id="${p.id}" ${p.visible!==false?'checked':''} aria-label="Visible"></td>
       <td><input type="checkbox" id="out-${p.id}" data-act="pout" data-id="${p.id}" ${p.out?'checked':''} aria-label="Épuisé"></td>
+      <td><input type="number" step="${limKg(p)?'0.5':'1'}" min="0" id="dm-${p.id}" data-act="pmax" data-id="${p.id}" value="${p.dayMax>0?(limKg(p)?String(p.dayMax/1000):p.dayMax):''}" placeholder="illimité" style="width:90px" aria-label="Maximum par jour de livraison pour ${esc(p.name)}"> <span class="small muted">${limKg(p)?'kg':'pièces'}</span></td>
       <td><input type="checkbox" id="fe-${p.id}" data-act="pfeat" data-id="${p.id}" ${p.featured?'checked':''} aria-label="Mis en avant sur l'accueil"></td>
       <td><button class="link small danger" data-act="pdel" data-id="${p.id}">${S.confirmDel===p.id?'Confirmer':'Supprimer'}</button></td></tr>`}).join('')}
     </tbody></table></div>
-    <p class="small muted">« Épuisé » : le produit reste affiché mais ne peut plus être commandé. « En avant » : il apparaît dans « En ce moment » sur l'accueil du site et de l'application (arrivages, produits de saison).</p>`;
+    <p class="small muted">« Épuisé » : le produit reste affiché mais ne peut plus être commandé. « Max par jour de livraison » : la quantité que vous pouvez fournir pour une même livraison (vide = sans limite) ; une fois atteinte, ce jour-là n'accepte plus ce produit (le client peut choisir un autre jour). « En avant » : il apparaît dans « En ce moment » sur l'accueil du site et de l'application (arrivages, produits de saison).</p>`;
 }
 function adPromos(){
   const list=S.promos.slice().sort((a,b)=>a.code.localeCompare(b.code));
@@ -1312,6 +1353,7 @@ function proActions(o){
   if(o.status==='Livrée' && o.payment==='Confirmé') return `<p class="msg ok">Commande livrée et encaissée. Les Fruwies du client sont crédités.</p>`;
   const d=amountDue(o);
   return `${o.status!=='En livraison'&&o.status!=='Livrée'?`<button class="btn ghost" data-act="proStart">Je pars livrer (passer « En livraison »)</button>`:''}
+  ${o.status==='En livraison'?`<button class="btn ghost" data-act="proArrive">📍 Prévenir le client : « J'arrive dans quelques minutes »</button>${S.arrived?.[o.id]?`<p class="small muted">Client prévenu à ${new Date(S.arrived[o.id]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.</p>`:''}`:''}
   <form class="panel" data-form="collect" novalidate style="border-color:var(--green)">
     <h3>Livraison et encaissement</h3>
     ${(o.items||[]).some(it=>it.est)?`<div style="display:grid;gap:10px"><b>Pesée des produits à la pièce</b>${o.items.map((it,i)=>it.est?`<label class="f" for="wr-${i}">${esc(it.name)} · ${it.q} pièce${it.q>1?'s':''} (≈ ${kg(it.pw*it.q)} prévus, ${eur(it.pkg)}/kg) : poids réel en grammes<input type="number" id="wr-${i}" name="wr-${i}" min="1" step="1" inputmode="numeric" value="${it.wr||''}" placeholder="ex. ${it.pw*it.q}"></label>`:'').join('')}<button class="btn ghost sm" type="button" data-act="proWeigh" style="justify-self:start">Calculer le prix réel</button></div>`:''}
@@ -1674,6 +1716,7 @@ document.addEventListener('click',async e=>{
     case 'promoRemove': S.promoApplied=''; S.promoInput=''; break;
     case 'refund': { const v=Math.round(parseFloat(($('#rf-'+id).value||'').replace(',','.'))*100); if(!result(refundOrder(o,v),'Remboursement enregistré')) return; break }
     case 'adminAcc': S.adminAcc=id; break;
+    case 'bordGo': { const [t,d]=String(id).split('|'); if(!['achats','tournee'].includes(t)) return; S.adminTab=t; S.adDay=d; break }
     case 'adminTab': S.adminTab=id; S.confirmDel=null; break;
     case 'exportFw': copy([['N°','Date','Client','Type','Fruwies','Solde après','Commande','Motif','Par'],...S.ledger.map(t=>[t.id,t.date,acct(t.acc)?.name,t.type,t.delta,t.after,t.order||'',t.reason,t.by])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'Historique copié (CSV)'); return;
     case 'pdel': if(S.confirmDel===id){ S.confirmDel=null; const p=prod(id); S.products=S.products.filter(x=>x.id!==id); delete S.cart.p[id]; delete S.cart.p[id+PC]; render(true); if(await deleteDoc('products/'+id)) toast(`${p.name} supprimé`); save(); return } S.confirmDel=id; break;
@@ -1687,6 +1730,10 @@ document.addEventListener('click',async e=>{
     case 'proWeigh': { const po=S.orders.find(x=>x.id===S.proOrder); if(!po) return; const w={}; po.items.forEach((it,i)=>{ const el=document.getElementById('wr-'+i); if(it.est&&el) w[i]=el.value });
       weighOrder(po,w); if(needsWeigh(po)){ toast('Indiquez le poids réel de chaque produit à la pièce.'); break } logOrder(po,`Pesée : nouveau total produits ${eur(po.sub)}`); toast(`Prix réel calculé : ${eur(amountDue(po).total)} à encaisser`); break }
     case 'proClose': S.proOrder=null; break;
+    case 'proArrive': { const po=S.orders.find(x=>x.id===S.proOrder); if(!po||po.status!=='En livraison'){ toast('Passez d\'abord la commande « En livraison ».'); return }
+      const last=S.arrived?.[po.id]; if(last&&Date.now()-new Date(last).getTime()<120000){ toast('Client déjà prévenu il y a moins de 2 minutes.'); return }
+      S.arrived={...(S.arrived||{}),[po.id]:new Date().toISOString()}; notify(po.acc,`Votre livreur arrive dans quelques minutes (commande ${po.id}).`); logOrder(po,'Client prévenu : livreur en approche');
+      if(CL.on&&po.rid){ const r=await pushCall({action:'arrive',order_id:po.rid}); toast(r&&r.sent>0?'Client prévenu sur son téléphone':'Le client n\'a pas activé les notifications : appelez-le si besoin.') } else toast('Client prévenu'); break }
     case 'proStart': { const po=S.orders.find(x=>x.id===S.proOrder); if(result(setStatus(po,'En livraison'),'Commande en livraison : le client est prévenu')) logOrder(po,'Départ en livraison'); break }
     case 'quickCat': { const r=await addCatalog(id); if(!r.ok) return toast(r.err); save(); return }
     case 'catUp': case 'catDown': { const l=cats(), i=l.findIndex(c=>c.id===id), j=a.dataset.act==='catUp'?i-1:i+1; if(j<0||j>=l.length) return; const t=l[i].order; l[i].order=l[j].order; l[j].order=t; if(l[i].order===l[j].order){ l.forEach((c,k)=>c.order=k); [l[i].order,l[j].order]=[l[j].order,l[i].order] } render(true); await saveAllCats(); save(); return }
@@ -1741,6 +1788,8 @@ document.addEventListener('change',async e=>{
       catch(err){ S.imgBusy=null; render(true); toast('Impossible de lire cette image. Essayez une autre photo (JPEG ou PNG).') }
       return }
     case 'pvis': p.visible=a.checked; return prodWrite(a.checked?'Produit visible':'Produit masqué');
+    case 'pmax': { const raw=a.value.trim().replace(',','.'), n=raw===''?null:parseFloat(raw); if(n!=null&&!(n>0)){ toast('Quantité invalide (laissez vide pour illimité)'); render(true); return }
+      p.dayMax=n==null?null:Math.round(limKg(p)?n*1000:n); return prodWrite(n==null?`${p.name} : sans limite par jour`:`${p.name} : ${limTxt(p,p.dayMax)} au plus par jour de livraison`) }
     case 'pout': p.out=a.checked; return prodWrite(a.checked?`${p.name} : épuisé (plus commandable)`:`${p.name} : de nouveau disponible`);
     case 'pfeat': p.featured=a.checked; return prodWrite(a.checked?`${p.name} mis en avant sur l'accueil`:`${p.name} n'est plus mis en avant`);
     case 'adDay': S.adDay=a.value; break;

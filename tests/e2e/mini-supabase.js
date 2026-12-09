@@ -1,3 +1,4 @@
+const fnCalls=[];
 // Faux Supabase pour les tests (REST façon PostgREST + connexion), branché sur la base Postgres locale fruwa_test.
 // Chaque requête tourne avec le rôle anon/authenticated et l'utilisateur du jeton, comme sur Supabase : les règles RLS s'appliquent.
 const {Pool,types}=require('pg');
@@ -60,7 +61,7 @@ async function attach(page,{url,log=[]}){
       if(u.pathname==='/auth/v1/user'){ const sub=subOf(h.authorization); const r=await pool.query('select id,email from auth.users where id::text=$1',[sub||'']);
         if(!r.rows[0]) return send(401,{msg:'no user'}); return send(200,{id:r.rows[0].id,email:r.rows[0].email,aud:'authenticated',role:'authenticated',user_metadata:{},app_metadata:{}}) }
       if(u.pathname==='/auth/v1/logout') return route.fulfill({status:204,headers:{'access-control-allow-origin':'*'}});
-      if(u.pathname.startsWith('/functions/v1/')) return send(200,{sent:0});
+      if(u.pathname.startsWith('/functions/v1/')){ fnCalls.push(body); return send(200,{sent:0}) }
       if(u.pathname.startsWith('/rest/v1/')){
         const sub=subOf(h.authorization), data=await rest(method,u.pathname,u.searchParams,body,sub,h.prefer);
         log.push(`${method} ${u.pathname}${u.search}`);
@@ -73,4 +74,4 @@ async function attach(page,{url,log=[]}){
       const st=e.code==='42501'?403:e.code==='PGRST116'?406:400; return send(st,{code:e.code||'XX000',message:e.message,details:null,hint:null}) }
   });
 }
-module.exports={attach,pool};
+module.exports={attach,pool,fnCalls};

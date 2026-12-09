@@ -99,6 +99,12 @@ Deno.serve(async (req) => {
       if (!o || !o.user_id || !STATUS[o.status]) return json({ sent: 0 });
       only = [o.user_id];
       text = `Votre commande F-${1000 + o.id} ${STATUS[o.status]}`;
+    } else if (body.action === "arrive") {
+      if (!role) return json({ error: "Réservé à l'équipe." }, 403);
+      const o = (await db.from("orders").select("id,user_id,status").eq("id", body.order_id).maybeSingle()).data;
+      if (!o || !o.user_id || o.status !== "En livraison") return json({ sent: 0 });
+      only = [o.user_id];
+      text = `Votre livreur arrive dans quelques minutes (commande F-${1000 + o.id}).`;
     } else if (body.action === "review") {
       const o = (await db.from("orders").select("id,user_id").eq("id", body.order_id).maybeSingle()).data;
       const r = (await db.from("reviews").select("stars,text,created_at,updated_at").eq("order_id", body.order_id).maybeSingle()).data;
