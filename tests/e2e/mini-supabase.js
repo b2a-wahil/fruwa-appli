@@ -1,6 +1,7 @@
 // Faux Supabase pour les tests (REST façon PostgREST + connexion), branché sur la base Postgres locale fruwa_test.
 // Chaque requête tourne avec le rôle anon/authenticated et l'utilisateur du jeton, comme sur Supabase : les règles RLS s'appliquent.
-const {Pool}=require('pg');
+const {Pool,types}=require('pg');
+types.setTypeParser(20,v=>Number(v));   // comme PostgREST : les identifiants (bigint) arrivent en nombres
 const pool=new Pool({host:'127.0.0.1',user:'postgres',password:'test',database:'fruwa_test'});
 const PK={shop:'id',shop_private:'id',profiles:'id',push_subs:'endpoint',promos:'code',reviews:'order_id',orders:'id',staff:'user_id',fw_adjust:'id'};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');

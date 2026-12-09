@@ -30,17 +30,22 @@ async function page(b,vp){ const p=await (await b.newContext({viewport:vp,device
   const note=await p.textContent('#checkout .est-note').catch(()=>'');
   ok(/Prix estimé/.test(note)&&/Melon est pesé à la livraison/.test(note)&&/poids réel/.test(note),'récapitulatif : « '+note.trim()+' »');
   ok(/estimé/.test(await p.textContent('#checkout .total'))&&/≈/.test(await p.textContent('#checkout .total')),'le total est marqué « estimé » avec ≈');
-  if(OUT) await p.locator('#checkout .panel').nth(1).screenshot({path:OUT+'/poids-recap.png'});
+  if(OUT) await p.locator('#checkout .panel').nth(1).screenshot({path:OUT+'/poids-1-recap.png'});
   await p.fill('#co-address','12 rue des Lilas');
   await p.click('#checkout [type=submit]'); await p.waitForTimeout(1500);
   ok(await p.evaluate(()=>location.hash)==='#confirmation','commande validée');
   const conf=await p.textContent('main');
   ok(/Prix estimé/.test(conf)&&/Melon est pesé/.test(conf)&&/≈/.test(conf),'ticket de fin (confirmation) : mention et total ≈ affichés');
-  if(OUT) await p.locator('main .panel').first().screenshot({path:OUT+'/poids-ticket.png'});
+  if(OUT) await p.locator('main .panel').first().screenshot({path:OUT+'/poids-2-ticket.png'});
   ok((await p.$$eval('.mail .est-note',e=>e.length))===1,'e-mail de confirmation : mention présente');
+  if(OUT){ await p.click('details summary'); await p.waitForTimeout(300); await p.locator('.mail').screenshot({path:OUT+'/poids-3-email.png'}) }
   // Appli : onglet Commandes
   await p.evaluate(()=>{ location.hash='#app'; AP().tab='orders'; render(true) }); await p.waitForTimeout(500);
   ok(/Prix estimé/.test(await p.textContent('body')),'appli, onglet Commandes : mention présente');
+  if(OUT){ const m=await page(b,{width:390,height:844}); await m.goto(SITE+'/#app'); await m.waitForTimeout(800); await cookie(m);
+    await m.evaluate(async()=>{ await login({email:'client@test.fr',pw:'test1234'}); S.cart={p:{pomme:1500,'melon@pc':2},b:{}}; save(); AP().tab='checkout'; render(true) }); await m.waitForTimeout(1200); await cookie(m);
+    await m.locator('.ap-sum').scrollIntoViewIfNeeded(); await m.locator('.ap-sum').screenshot({path:OUT+'/poids-1b-appli-recap.png'});
+    await m.evaluate(()=>{ AP().tab='orders'; render(true) }); await m.waitForTimeout(500); await m.screenshot({path:OUT+'/poids-4-appli-commandes.png'}) }
   // Après la pesée : la mention disparaît (le prix est réel)
   const shown=await p.evaluate(()=>{ const o=S.orders.find(x=>x.rid); o.items.forEach(it=>{ if(it.est) it.wr=2100 }); return estOrder(o).length });
   ok(shown===0,'après la pesée par le livreur, plus de mention : le prix est le prix réel');

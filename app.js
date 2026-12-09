@@ -2057,7 +2057,7 @@ async function cloudInsert(o){
     const before=JSON.stringify([o.sub,o.welcome,o.promoDisc,o.fwDisc,o.fee]);
     Object.assign(o,data.data);
     if(JSON.stringify([o.sub,o.welcome,o.promoDisc,o.fwDisc,o.fee])!==before) toast('Montant mis à jour avec les prix actuels de la boutique.');
-    const old=o.id; o.rid=data.id; o.id='F-'+(1000+data.id); delete o.cloudPending;
+    const old=o.id; o.rid=Number(data.id); o.id='F-'+(1000+Number(data.id)); delete o.cloudPending;
     S.notifs.forEach(n=>{ if(n.text) n.text=n.text.split(old).join(o.id) });
     S.ledger.forEach(t=>{ if(t.order===old){ t.order=o.id; t.reason=String(t.reason||'').split(old).join(o.id); if(t.key) t.key=t.key.split(old).join(o.id) } });
     CL.sent[o.rid]=JSON.stringify(o); pushCall({action:'order',order_id:o.rid}); return true;
@@ -2071,7 +2071,7 @@ async function cloudPull(){
   try{
     for(const o of S.orders.filter(x=>x.cloudPending&&x.acc===CL.user.id)){ const r=await cloudInsert(o); if(r&&r.rejected){ notify(o.acc,`Votre commande du ${fmtDate(fromIso(o.date))} n'a pas pu être envoyée : ${r.rejected}`); toast(r.rejected) } }
     const {data,error}=await CL.sb.from('orders').select('*').order('id'); if(error) throw error;
-    const remote=data.map(row=>{ const o={...row.data}; o.rid=row.id; o.id='F-'+(1000+row.id); o.acc=row.user_id||GONE; o.status=row.status; delete o.cloudPending; return o });
+    const remote=data.map(row=>{ const o={...row.data}; o.rid=Number(row.id); o.id='F-'+(1000+Number(row.id)); o.acc=row.user_id||GONE; o.status=row.status; delete o.cloudPending; return o });
     if(remote.some(o=>o.acc===GONE)&&!acct(GONE)) S.accounts.push({id:GONE,name:'Compte supprimé',email:'',phone:'',pw:null,code:null,referredBy:null,welcomeUsed:true,addresses:[],deleted:true,created:''});
     const local=Object.fromEntries(S.orders.filter(o=>o.rid).map(o=>[o.rid,o]));
     // une modification de l'équipe pas encore envoyée garde la main
