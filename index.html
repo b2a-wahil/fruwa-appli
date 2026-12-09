@@ -687,12 +687,15 @@ const PIECES={avocat:120,ananas:290,mangue:180,melon:250,pasteque:450,salade:120
 const PW={pomme:180,poire:180,banane:180,orange:200,clementine:70,mandarine:80,citron:120,kiwi:90,mangue:400,ananas:1200,avocat:200,peche:150,nectarine:150,prune:50,
   melon:1000,pasteque:4000,grenade:300,figue:50,tomate:120,pdt:180,carotte:100,courgette:250,aubergine:300,poivron:180,concombre:350,oignon:150,ail:50,salade:400,brocoli:400,chou:1000,patatedouce:300};
 const DEFAULT_PRODUCTS = BASE_PRODUCTS.map(([id,name,cat,pk,color,shape],i)=>({id,name,cat,sub:SUB[id]||'',origin:'',pk:PIECES[id]?null:pk,pp:PIECES[id]??null,pw:PW[id]??null,unit:PIECES[id]?'piece':'kg',color,shape,visible:true,order:i}));
-const BASKETS = [
+const DEFAULT_BASKETS = [
   {id:'f1',cat:'fruits',size:'Petit',kg:3,pc:1200},{id:'f2',cat:'fruits',size:'Moyen',kg:5,pc:1800},
   {id:'f3',cat:'fruits',size:'Grand',kg:7,pc:2500},{id:'f4',cat:'fruits',size:'Famille',kg:10,pc:3400},
   {id:'m1',cat:'mixte',size:'Petit',kg:4,pc:1400},{id:'m2',cat:'mixte',size:'Moyen',kg:6,pc:2000},
   {id:'m3',cat:'mixte',size:'Grand',kg:8,pc:2800},{id:'m4',cat:'mixte',size:'Famille',kg:12,pc:3800},
 ];
+/* Paniers : valeurs d'exemple ci-dessus, remplacées par ce que l'admin enregistre (Admin → Paniers, stocké dans les réglages). */
+let BASKETS = DEFAULT_BASKETS.map(b=>({...b}));
+const cleanBaskets=list=>(Array.isArray(list)?list:[]).filter(x=>x&&DEFAULT_BASKETS.some(d=>d.id===x.id)).map(x=>({id:x.id,pc:Math.max(0,Math.round(+x.pc||0)),kg:Math.max(0,Math.round((+x.kg||0)*10)/10),comp:String(x.comp||'').slice(0,300),visible:x.visible!==false,set:!!x.set}));
 const DEFAULT_SETTINGS = { open:true, minOrder:0, freeFrom:0, cutoff:21, capacity:10, baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
   zones:[{name:'Toulon',cps:['83000','83100','83200']},{name:'La Garde',cps:['83130']},{name:'La Valette-du-Var',cps:['83160']},{name:'La Crau',cps:['83260']},
     {name:'Solliès-Pont',cps:['83210']},{name:'La Farlède',cps:['83210']},{name:'Hyères',cps:['83400']},{name:'La Seyne-sur-Mer',cps:['83500']},
@@ -723,7 +726,8 @@ function freshState(){ return { cart:{p:{},b:{}}, pick:{}, q:'', sub:'', orders:
   app:{tab:'home',cat:'fruits',sub:'',q:'',sheet:null,pick:500} } }
 let S = load() || freshState();
 if(!S.cats) S.cats=JSON.parse(JSON.stringify(DEFAULT_CATS)); if(!S.staff) S.staff=JSON.parse(JSON.stringify(STAFF_DEMO));
-function applySettings(){ const s={...DEFAULT_SETTINGS,...S.settings}; S.settings=s; MIN_ORDER=+s.minOrder; FREE_FROM=+s.freeFrom; CUTOFF_H=+s.cutoff; CAPACITY=+s.capacity; ZONES=(s.zones||[]).map(z=>[z.name,z.cps||[]]) }
+function applySettings(){ const s={...DEFAULT_SETTINGS,...S.settings}; S.settings=s; MIN_ORDER=+s.minOrder; FREE_FROM=+s.freeFrom; CUTOFF_H=+s.cutoff; CAPACITY=+s.capacity; ZONES=(s.zones||[]).map(z=>[z.name,z.cps||[]]);
+  BASKETS=DEFAULT_BASKETS.map(d=>{ const x=(s.baskets||[]).find(y=>y&&y.id===d.id); return x?{...d,pc:x.pc>0?x.pc:d.pc,kg:x.kg>0?x.kg:d.kg,comp:x.comp||'',visible:x.visible!==false,set:!!x.set}:{...d,comp:'',visible:true,set:false} }) }
 applySettings();
 
 /* ================= DONNÉES PARTAGÉES (site + application + administration) =================
@@ -780,7 +784,7 @@ async function saveCat(c){ return writeDoc('categories/'+c.id,{name:c.name,order
 async function saveAllCats(){ let ok=true; for(const c of S.cats) ok=(await saveCat(c))&&ok; return ok }
 async function saveCosts(){ return writeDoc('private/costs',{...S.costs}) }
 async function savePromo(pr){ const {code,...rest}=pr; return writeDoc('promos/'+code,rest) }
-async function saveSettings(){ const {open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings; return writeDoc('config/settings',{open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}) }
+async function saveSettings(){ const {open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings; return writeDoc('config/settings',{open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}) }
 
 /* ================= OUTILS ================= */
 const $=s=>document.querySelector(s);
@@ -867,7 +871,7 @@ async function hashPw(pw){ const data=new TextEncoder().encode('fruwa:'+pw); try
 
 function linesFrom(c){
   const ps=Object.entries(c.p||{}).filter(([id,g])=>g>0&&sprod(id)&&sprod(id).visible!==false).map(([id,g])=>({p:sprod(id),g,c:linePrice(sprod(id),g)}));
-  const bs=Object.entries(c.b||{}).filter(([,q])=>q>0).map(([id,q])=>({b:bsk(id),q,c:bsk(id).pc*q}));
+  const bs=Object.entries(c.b||{}).filter(([id,q])=>q>0&&bsk(id)&&bsk(id).visible!==false).map(([id,q])=>({b:bsk(id),q,c:bsk(id).pc*q}));
   return {ps,bs,sub:ps.reduce((s,l)=>s+l.c,0)+bs.reduce((s,l)=>s+l.c,0),grams:ps.filter(l=>!isPiece(l.p)).reduce((s,l)=>s+l.g,0)+bs.reduce((s,l)=>s+l.b.kg*1000*l.q,0),pieces:ps.filter(l=>isPiece(l.p)).reduce((s,l)=>s+l.g,0),count:ps.length+bs.reduce((s,l)=>s+l.q,0)};
 }
 const totals=()=>linesFrom(S.cart);
@@ -1104,7 +1108,7 @@ function reorder(o){
   if(!o?.items) return {ok:false,err:'Cette commande ne peut pas être recommandée.'};
   const skip=[]; let n=0;
   o.items.forEach(it=>{ const p=sprod(keyOf(it.id,it.unit)); if(!p||p.visible===false||!catActive(p.cat)||p.out){ skip.push(it.name); return } S.cart.p[p.id]=it.q; n++ });
-  (o.baskets||[]).forEach(b=>{ if(bsk(b.id)){ S.cart.b[b.id]=b.q; n++ } });
+  (o.baskets||[]).forEach(b=>{ if(bsk(b.id)&&bsk(b.id).visible!==false){ S.cart.b[b.id]=b.q; n++ } });
   return {ok:true,n,skip};
 }
 function rateOrder(o,stars,text){
@@ -1239,7 +1243,7 @@ V.accueil=()=>{
   <div class="block">
     <h2>Comment ça marche</h2>
     <ol class="steps">
-      <li><h3>Choisissez vos produits</h3><p class="muted small">Fruits et légumes au poids, ou un de nos 8 paniers.</p></li>
+      <li><h3>Choisissez vos produits</h3><p class="muted small">Fruits et légumes au poids, ou un de nos paniers.</p></li>
       <li><h3>Réglez le poids</h3><p class="muted small">Par tranches de 100 g. Le prix se calcule tout seul.</p></li>
       <li><h3>Commandez avant ${CUTOFF_H}h</h3><p class="muted small">${[MIN_ORDER>0?`À partir de ${eur(MIN_ORDER)} de produits.`:'',esc(tarifText())+'.',FREE_FROM>0?`Offerte dès ${eur(FREE_FROM)}.`:''].filter(Boolean).join(' ')}</p></li>
       <li><h3>Payez à la livraison</h3><p class="muted small">En espèces ou par carte, le lendemain chez vous.</p></li>
@@ -1276,15 +1280,17 @@ V.produits=(filter)=>{
     <div class="pgrid" id="pgrid">${shopGrid(filter)}</div>
   </div>`;
 };
-V.paniers=()=>`<div class="block">
-  <div>${H1('Nos 8 paniers')}<p class="muted" style="margin-top:6px">Une option pour aller plus vite. Vous pouvez y ajouter des produits au poids. Compositions, poids et prix à définir.</p></div>
-  <h2>100 % fruits</h2><div class="bgrid">${BASKETS.filter(b=>b.cat==='fruits').map(bCard).join('')}</div>
-  <h2>Fruits et légumes</h2><div class="bgrid">${BASKETS.filter(b=>b.cat==='mixte').map(bCard).join('')}</div>
-</div>`;
+V.paniers=()=>{ const vis=BASKETS.filter(b=>b.visible!==false), fr=vis.filter(b=>b.cat==='fruits'), mx=vis.filter(b=>b.cat==='mixte');
+  return `<div class="block">
+  <div>${H1(vis.length?`Nos ${vis.length} panier${vis.length>1?'s':''}`:'Nos paniers')}<p class="muted" style="margin-top:6px">Une option pour aller plus vite. Vous pouvez y ajouter des produits au poids.${vis.some(b=>!b.set)?' Compositions, poids et prix à définir.':''}</p></div>
+  ${fr.length?`<h2>100 % fruits</h2><div class="bgrid">${fr.map(bCard).join('')}</div>`:''}
+  ${mx.length?`<h2>Fruits et légumes</h2><div class="bgrid">${mx.map(bCard).join('')}</div>`:''}
+  ${vis.length?'':'<div class="panel"><p class="muted">Aucun panier pour le moment.</p></div>'}
+</div>` };
 function bCard(b){
   const q=S.cart.b[b.id]||0;
   return `<article class="card"><div class="art">${crate(b)}</div>
-    <div class="body"><h3>${bName(b)}</h3><span class="muted small">≈ ${b.kg} kg <span class="ex">EX.</span> · composition à définir</span><span class="price num">${eur(b.pc)} <span class="ex">EX.</span></span></div>
+    <div class="body"><h3>${bName(b)}</h3><span class="muted small">≈ ${String(b.kg).replace('.',',')} kg${b.set?'':' <span class="ex">EX.</span>'} · ${b.comp?esc(b.comp):'composition à définir'}</span><span class="price num">${eur(b.pc)}${b.set?'':' <span class="ex">EX.</span>'}</span></div>
     <div class="foot">${q?`<div class="qty"><button data-act="bdec" data-id="${b.id}" aria-label="Retirer un">−</button><span class="num">${q}</span><button data-act="binc" data-id="${b.id}" aria-label="Ajouter un">+</button></div><a class="btn ghost sm" href="#produits">+ des produits</a>`:`<button class="btn go sm" data-act="binc" data-id="${b.id}">Ajouter</button>`}</div></article>`;
 }
 V.fruwies=()=>`<div class="block">
@@ -1597,7 +1603,7 @@ V.confidentialite=()=>`<div class="block legal">${legalHead('Confidentialité et
   <h2>Cookies</h2><p>Le site n'utilise que ce qui est nécessaire à son fonctionnement : votre panier et votre connexion. Aucun cookie publicitaire ni de mesure d'audience. Si cela change, nous vous demanderons votre accord.</p></div>`;
 
 /* ================= ADMINISTRATION ================= */
-function adminTabs(){ const tabs=[['commandes','Commandes'],['livraisons','Livraisons'],['achats','Liste d\'achats'],['tournee','Tournée'],['recettes','Livre des recettes'],['catalogues','Catalogues'],['produits','Produits'],['promos','Codes promo'],['clients','Clients et Fruwies'],['avis','Avis'],['equipe','Équipe'],['reglages','Réglages']];
+function adminTabs(){ const tabs=[['commandes','Commandes'],['livraisons','Livraisons'],['achats','Liste d\'achats'],['tournee','Tournée'],['recettes','Livre des recettes'],['catalogues','Catalogues'],['produits','Produits'],['paniers','Paniers'],['promos','Codes promo'],['clients','Clients et Fruwies'],['avis','Avis'],['equipe','Équipe'],['reglages','Réglages']];
   return `<div class="tabs" role="group" aria-label="Rubriques">${tabs.map(([k,l])=>`<button data-act="adminTab" data-id="${k}" aria-pressed="${S.adminTab===k}">${l}</button>`).join('')}</div>` }
 V.admin=()=>{
   if(!isStaffAdmin()) return `<div class="block narrow">${H1('Espace administrateur')}<p class="msg info">Connectez-vous avec un compte administrateur dans l'Espace pro.</p><a class="btn green" href="#pro" style="justify-self:start">Aller à l'Espace pro</a></div>`;
@@ -1612,7 +1618,7 @@ V.admin=()=>{
       <div><span class="muted small">Panier moyen</span><b class="num">${live.length?eur(Math.round(live.reduce((s,o)=>s+o.sub,0)/live.length)):'—'}</b></div>
       <div><span class="muted small">Codes promo actifs</span><b class="num">${S.promos.filter(p=>p.active).length}</b></div>
     </div>${adminTabs()}`;
-  return `<div class="block">${head}${({commandes:adCommandes,livraisons:proTool,achats:adAchats,tournee:adTournee,recettes:adRecettes,avis:adAvis,catalogues:adCatalogues,produits:adProduits,promos:adPromos,clients:adClients,equipe:adEquipe,reglages:adReglages}[S.adminTab]||adCommandes)()}</div>`;
+  return `<div class="block">${head}${({commandes:adCommandes,livraisons:proTool,achats:adAchats,tournee:adTournee,recettes:adRecettes,avis:adAvis,catalogues:adCatalogues,produits:adProduits,paniers:adPaniers,promos:adPromos,clients:adClients,equipe:adEquipe,reglages:adReglages}[S.adminTab]||adCommandes)()}</div>`;
 };
 function adCommandes(){
   return `<p class="small muted">Les commandes passées sur le site et dans l'application arrivent ici. Les Fruwies sont crédités quand la commande est « Livrée » et le paiement « Confirmé ». Le client voit le nouveau statut tout de suite.</p>
@@ -1646,7 +1652,7 @@ function adAchats(){
   ${os.length?`<div class="tablewrap"><table><thead><tr><th>Produit</th><th>Quantité totale</th><th>Dans</th><th>Coût d'achat estimé</th></tr></thead><tbody>
     ${rows.map(it=>`<tr><td><b>${esc(it.name)}</b></td><td class="num"><b>${qtyTxt(it)}</b></td><td class="small">${it.n} commande${it.n>1?'s':''}</td><td class="num">${cost(it)==null?'<span class="muted small">prix d\'achat à saisir</span>':eur(cost(it))}</td></tr>`).join('')}
     </tbody></table></div>
-    ${baskets.length?`<div class="panel"><h3>Paniers à composer</h3>${baskets.map(x=>`<p>${x.q} × ${bName(x.b)} <span class="small muted">(≈ ${x.b.kg} kg chacun, composition à définir)</span></p>`).join('')}</div>`:''}
+    ${baskets.length?`<div class="panel"><h3>Paniers à composer</h3>${baskets.map(x=>`<p>${x.q} × ${bName(x.b)} <span class="small muted">(≈ ${String(x.b.kg).replace('.',',')} kg chacun${x.b.comp?` : ${esc(x.b.comp)}`:', composition à définir'})</span></p>`).join('')}</div>`:''}
     <p><b>Coût d'achat estimé : ${eur(tot)}</b>${miss?' <span class="small muted">(sans les produits dont le prix d\'achat n\'est pas saisi)</span>':''}</p>
     ${old?`<p class="small muted">${old} ancienne${old>1?'s':''} commande${old>1?'s':''} sans détail produit ne ${old>1?'sont':'est'} pas comptée${old>1?'s':''}.</p>`:''}
     <div class="share noprint"><button class="btn green sm" data-act="copyAchats">Copier la liste (pour l'envoyer à un fournisseur)</button><button class="btn ghost sm" data-act="print">Imprimer</button></div>`
@@ -1794,6 +1800,18 @@ function adClients(){
   </div>
   <div class="share"><button class="btn ghost sm" data-act="exportFw">Copier l'historique FRUWIES (CSV)</button>
     <span class="small ${checkConsistency()?'good':'minus'}">${checkConsistency()?'✓ Soldes et historique cohérents':'✗ Incohérence détectée'}</span></div>`;
+}
+function adPaniers(){
+  const row=b=>`<tr><td><b>${bName(b)}</b>${b.set?'':'<br><span class="ex">EX.</span> <span class="small muted">valeurs d\'exemple</span>'}</td>
+    <td><input type="number" step="0.01" min="0" id="bkpc-${b.id}" data-act="bkPc" data-id="${b.id}" value="${(b.pc/100).toFixed(2)}" style="width:90px" aria-label="Prix de ${esc(bName(b))} en euros"></td>
+    <td><input type="number" step="0.1" min="0" id="bkkg-${b.id}" data-act="bkKg" data-id="${b.id}" value="${b.kg}" style="width:80px" aria-label="Poids de ${esc(bName(b))} en kg"></td>
+    <td><input type="text" maxlength="300" id="bkcomp-${b.id}" data-act="bkComp" data-id="${b.id}" value="${esc(b.comp||'')}" placeholder="ex. pommes, bananes, oranges…" style="min-width:260px" aria-label="Composition de ${esc(bName(b))}"></td>
+    <td><input type="checkbox" data-act="bkVis" data-id="${b.id}" ${b.visible!==false?'checked':''} aria-label="${esc(bName(b))} visible"></td></tr>`;
+  return `<p class="small muted">Modifiez le prix, le poids et la composition de chaque panier. Chaque changement est enregistré dès que vous quittez la case, sur le site et dans l'application. Un panier décoché n'est plus proposé (il disparaît aussi des paniers en cours des clients). La mention « EX. » disparaît dès que vous modifiez le panier.</p>
+  <div class="tablewrap"><table><thead><tr><th>Panier</th><th>Prix (€)</th><th>Poids (kg)</th><th>Composition</th><th>Visible</th></tr></thead><tbody>
+  <tr><th colspan="5">100 % fruits</th></tr>${BASKETS.filter(b=>b.cat==='fruits').map(row).join('')}
+  <tr><th colspan="5">Fruits et légumes</th></tr>${BASKETS.filter(b=>b.cat==='mixte').map(row).join('')}
+  </tbody></table></div>`;
 }
 function adReglages(){
   const s=S.settings;
@@ -2158,7 +2176,7 @@ function chrome(v){
   const t=totals(), a=me();
   $('#cartCount').textContent=t.count;
   $('#acctLink').textContent=a?a.name.split(' ')[0]:'Connexion';
-  const cur=location.hash||'#accueil', nav=full=>[['#produits',full?'Tous les produits':'Tous'],...activeCats().map(c=>[catHash(c.id),c.name]),['#paniers',full?'Nos 8 paniers':'Paniers'],['#fruwies','FRUWIES']].map(([h,l])=>`<a href="${h}" ${h===cur?'aria-current="page"':''}>${esc(l)}</a>`).join('');
+  const cur=location.hash||'#accueil', nav=full=>[['#produits',full?'Tous les produits':'Tous'],...activeCats().map(c=>[catHash(c.id),c.name]),['#paniers',full?'Nos paniers':'Paniers'],['#fruwies','FRUWIES']].map(([h,l])=>`<a href="${h}" ${h===cur?'aria-current="page"':''}>${esc(l)}</a>`).join('');
   $('#mainNav').innerHTML=nav(true); $('#mobNav').innerHTML=nav(false);
   const sy=$('#sync'); sy.textContent=SH.live?'Site et application synchronisés':SH.db?'Connexion à la base…':'Mode local'; sy.classList.toggle('on',SH.live); if(typeof CL!=='undefined'&&CL.on){ sy.textContent=CL.ok===false?'Hors ligne':'Commandes en ligne'; sy.classList.toggle('on',CL.ok!==false) }
   $('#bottombar').hidden=['commande','admin','confirmation','compte','app','pro','mentions','cgv','confidentialite'].includes(v);
@@ -2304,6 +2322,14 @@ document.addEventListener('change',async e=>{
     case 'status': { const before=S.ledger.length; if(result(setStatus(o,a.value),`Statut : ${a.value}`)) logOrder(o,`Statut : ${a.value}`); if(S.ledger.length>before) toast(`Fruwies crédités à ${acct(o.acc).name}`); break }
     case 'payment': { const before=S.ledger.length; if(result(setPayment(o,a.value))) logOrder(o,`Paiement : ${a.value}`); if(S.ledger.length>before) toast(`Fruwies crédités à ${acct(o.acc).name}`); break }
     case 'fwUse': S.fwUse=+a.value; break;
+    case 'bkPc': case 'bkKg': case 'bkComp': case 'bkVis': { const b=bsk(id); if(!b) return; const act=a.dataset.act, v=a.value.trim();
+      const list=cleanBaskets(S.settings.baskets); let x=list.find(y=>y.id===id); if(!x){ x={id,pc:b.pc,kg:b.kg,comp:b.comp||'',visible:b.visible!==false,set:b.set}; list.push(x) }
+      let msg;
+      if(act==='bkPc'){ const n=Math.round(parseFloat(v.replace(',','.'))*100); if(!(n>0)){ toast('Prix invalide'); render(true); return } x.pc=n; x.set=true; msg=`${bName(b)} : ${eur(n)}` }
+      else if(act==='bkKg'){ const n=Math.round(parseFloat(v.replace(',','.'))*10)/10; if(!(n>0)){ toast('Poids invalide'); render(true); return } x.kg=n; x.set=true; msg=`${bName(b)} : ≈ ${String(n).replace('.',',')} kg` }
+      else if(act==='bkComp'){ x.comp=v.slice(0,300); x.set=true; msg=v?'Composition enregistrée':'Composition retirée' }
+      else { x.visible=a.checked; msg=a.checked?`${bName(b)} : de nouveau proposé`:`${bName(b)} : masqué` }
+      S.settings.baskets=list; applySettings(); render(true); if(await saveSettings()) toast(msg); save(); return }
     case 'zoneKm': case 'zoneFee': { const z=S.settings.zones[+id], key=a.dataset.act==='zoneKm'?'km':'fee', v=a.value.trim();
       if(v===''){ z[key]=null } else { const n=parseFloat(v.replace(',','.')); if(!(n>=0)){ toast('Valeur invalide'); render(true); return } z[key]=key==='km'?Math.round(n*10)/10:Math.round(n*100) }
       applySettings(); render(true); const f=deliveryFee(z.name,0,false); if(await saveSettings()) toast(`${z.name} : livraison ${f==null?'à confirmer':eur(f)}`); save(); return }
@@ -2455,7 +2481,7 @@ var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:n
    modifiée seulement par l'administrateur. Les prix d'achat sont à part (table shop_private, admin seulement). */
 function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings;
   return {products:S.products.map(p=>({...cleanProduct(p),id:p.id})),cats:S.cats.map(c=>({id:c.id,name:c.name,order:c.order??0,active:c.active!==false})),
-    promos:S.promos.map(x=>({...x})),settings:{open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}} }
+    promos:S.promos.map(x=>({...x})),settings:{open,minOrder,freeFrom,cutoff,capacity,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}} }
 function applyShop(d){
   if(Array.isArray(d.products)&&d.products.length) S.products=d.products.map(x=>({...x})).sort((a,b)=>(a.order??999)-(b.order??999));
   if(Array.isArray(d.cats)&&d.cats.length) S.cats=d.cats.map(x=>({...x}));
