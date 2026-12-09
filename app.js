@@ -307,6 +307,7 @@ function applyReferralCode(accId,code){
 const REPL=['Remplacer par un produit proche','Ne pas remplacer','M\'appeler avant de remplacer'];
 function createOrder({accId,cart,date,address='',city='',cp='',phone='',pay='Espèces',fwUse=0,promoCode='',fee=null,source='site',notes='',repl=REPL[2]}){
   const a=acct(accId); if(!a) return {ok:false,err:'Connectez-vous pour commander.'};
+  if(String(phone||a.phone||'').replace(/\D/g,'').length<10) return {ok:false,err:'Ajoutez votre numéro de téléphone (Compte › Mes informations) : le livreur doit pouvoir vous appeler.'};
   if(!S.settings.open) return {ok:false,err:'Les commandes sont fermées pour le moment.'};
   const t=linesFrom(cart);
   if(!t.count) return {ok:false,err:'Panier vide.'};
@@ -707,7 +708,7 @@ function authForms(prefix){
   :`<form class="panel" data-form="signup" novalidate>
       <label class="f" for="${prefix}s-name">Nom et prénom<input type="text" id="${prefix}s-name" name="name" autocomplete="name"></label>
       <label class="f" for="${prefix}s-email">E-mail<input type="email" id="${prefix}s-email" name="email" autocomplete="email"></label>
-      <label class="f" for="${prefix}s-phone">Téléphone<input type="tel" id="${prefix}s-phone" name="phone" autocomplete="tel"></label>
+      <label class="f" for="${prefix}s-phone">Téléphone (obligatoire : le livreur vous appelle si besoin)<input type="tel" id="${prefix}s-phone" name="phone" autocomplete="tel" inputmode="tel" required placeholder="06 12 34 56 78"></label>
       <label class="f" for="${prefix}s-pw">Mot de passe (8 caractères minimum)<input type="password" id="${prefix}s-pw" name="pw" autocomplete="new-password"></label>
       <label class="f" for="${prefix}s-code">Code de parrainage (facultatif)<input type="text" id="${prefix}s-code" name="code" placeholder="FRUWA-XXXX"></label>
       <div class="err" data-err aria-live="polite"></div>
@@ -1242,6 +1243,8 @@ function ticketHTML(o){
     ${o.log?.length?`<div class="tk-sec small"><b>Historique</b>${o.log.map(l=>`<span>${fmtDT(l.at)} · ${esc(l.by)} · ${esc(l.text)}</span>`).join('')}</div>`:''}
   </div>`;
 }
+function proCall(o){ const t=String(o?.phone||acct(o?.acc)?.phone||'').trim();
+  return t?`<a class="btn green" href="tel:${esc(t.replace(/[^0-9+]/g,''))}" style="font-size:1.1rem">📞 Appeler ${esc(acct(o.acc)?.name?.split(' ')[0]||'le client')} · ${esc(t)}</a>`:'<p class="msg ko">Pas de numéro de téléphone pour ce client.</p>' }
 function proActions(o){
   if(o.status==='Annulée') return `<p class="msg ko">Commande annulée : rien à livrer ni à encaisser.</p>`;
   if(o.status==='Livrée' && o.payment==='Confirmé') return `<p class="msg ok">Commande livrée et encaissée. Les Fruwies du client sont crédités.</p>`;
@@ -1274,12 +1277,12 @@ function proTool(){
   return `<form class="panel" data-form="findOrder" novalidate><h3>Rechercher une commande</h3>
       <div class="row"><input type="text" id="pro-num" name="num" placeholder="N° de commande, ex. F-1001 ou 1001" autocomplete="off" aria-label="Numéro de commande"><button class="btn green sm" type="submit">Afficher</button></div>
       <div class="err" data-err aria-live="polite"></div></form>
-    ${o?`<div class="two">${ticketHTML(o)}<div style="display:grid;gap:14px;align-content:start">${proActions(o)}<button class="link small" data-act="proClose" style="justify-self:start">Fermer ce ticket</button></div></div>`:''}
+    ${o?`<div class="two">${ticketHTML(o)}<div style="display:grid;gap:14px;align-content:start">${proCall(o)}${proActions(o)}<button class="link small" data-act="proClose" style="justify-self:start">Fermer ce ticket</button></div></div>`:''}
     <h3>Livraisons à faire</h3>
-    ${tour.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Livraison</th><th>Commune</th><th>Client</th><th>Statut</th><th>À encaisser</th><th></th></tr></thead><tbody>
-      ${tour.map(x=>{const d=amountDue(x);return `<tr class="${x.id===S.proOrder?'sel':''}"><td>${esc(x.id)}</td><td>${fmtDate(fromIso(x.date))}</td><td>${esc(x.city)}</td><td>${esc(acct(x.acc)?.name)}</td><td>${esc(x.status)}</td><td class="num">${d.fee==null?eur(d.prod)+' + livr.':eur(d.total)}</td><td><button class="btn ghost sm" data-act="proOpen" data-id="${esc(x.id)}">Ouvrir</button></td></tr>`}).join('')}
+    ${tour.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Livraison</th><th>Commune</th><th>Client</th><th>Téléphone</th><th>Statut</th><th>À encaisser</th><th></th></tr></thead><tbody>
+      ${tour.map(x=>{const d=amountDue(x);return `<tr class="${x.id===S.proOrder?'sel':''}"><td>${esc(x.id)}</td><td>${fmtDate(fromIso(x.date))}</td><td>${esc(x.city)}</td><td>${esc(acct(x.acc)?.name)}</td><td class="small">${telLink(x)}</td><td>${esc(x.status)}</td><td class="num">${d.fee==null?eur(d.prod)+' + livr.':eur(d.total)}</td><td><button class="btn ghost sm" data-act="proOpen" data-id="${esc(x.id)}">Ouvrir</button></td></tr>`}).join('')}
     </tbody></table></div>`:'<p class="muted">Aucune livraison en attente.</p>'}
-    <p class="small muted">Maquette : seules les commandes passées dans ce navigateur apparaissent. Sur le vrai site, chaque livreur verra les commandes de tous les clients sur son téléphone.</p>`;
+    ${typeof CL!=='undefined'&&CL.on?'':'<p class="small muted">Maquette : seules les commandes passées dans ce navigateur apparaissent. Sur le vrai site, chaque livreur verra les commandes de tous les clients sur son téléphone.</p>'}`;
 }
 V.pro=()=>{
   const m=staffMe();

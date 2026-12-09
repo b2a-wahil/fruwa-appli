@@ -22,6 +22,7 @@ const q=(sql,v)=>pool.query(sql,v).then(r=>r.rows);
 (async()=>{
   execSync(path.join(ROOT,'tests/run-sql.sh'),{stdio:'ignore'});
   await q(`insert into auth.users values ('00000000-0000-0000-0000-0000000000c1','client@test.fr'),('00000000-0000-0000-0000-0000000000d1','livreur@test.fr'),('00000000-0000-0000-0000-0000000000e1','admin@test.fr')`);
+  await q(`insert into public.profiles(id,name,phone) values ('00000000-0000-0000-0000-0000000000c1','Client Test','06 12 34 56 78')`);
   await q(`insert into public.staff values ('00000000-0000-0000-0000-0000000000d1','livreur'),('00000000-0000-0000-0000-0000000000e1','admin')`);
   await q(`insert into public.shop(id,data) values (1,$1)`,[JSON.stringify({products:[
       {id:'pomme',name:'Pommes',cat:'fruits',pk:280,pp:null,pw:180,unit:'kg',visible:true,color:'#C9372C',shape:'round',order:0},
@@ -94,6 +95,10 @@ const q=(sql,v)=>pool.query(sql,v).then(r=>r.rows);
   await pl.fill('[data-form=staffLogin] [name=email]','livreur@test.fr'); await pl.fill('[data-form=staffLogin] [name=pw]','test1234');
   await pl.click('[data-form=staffLogin] [type=submit]'); await pl.waitForTimeout(1000);
   ok(await pl.evaluate(()=>CL.role==='livreur'&&!isStaffAdmin()),'le livreur est connecté sans accès admin');
+  { const num=await pl.evaluate(()=>S.orders.find(x=>x.sub===560)?.id); await pl.evaluate(()=>{ location.hash='#pro' }); await pl.waitForTimeout(300);
+    await pl.fill('#pro-num',num.replace('F-','')); await pl.click('[data-form=findOrder] [type=submit]'); await pl.waitForTimeout(400);
+    const call=await pl.$('a.btn[href="tel:0612345678"]');
+    ok(!!call&&/Appeler/.test(await call.textContent()),'le livreur tape le n° de commande : bouton « '+(call?(await call.textContent()).trim():'?')+' » affiché tout de suite'); }
   await pl.evaluate(()=>{ location.hash='#admin' }); await pl.waitForTimeout(300);
   ok(/administrateur/i.test(await pl.textContent('main'))&&!(await pl.$('[data-act=adminTab]')),'la page admin reste fermée au livreur');
   await pl.evaluate(()=>{ const o=S.orders.find(x=>x.sub===560); setStatus(o,'En livraison'); save() }); await pl.waitForTimeout(600);

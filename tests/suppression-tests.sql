@@ -62,3 +62,12 @@ select t_as('anon');
 select t_fail($$select * from public.push_native$$, 'permission denied', 'visiteur : aucun accès aux jetons');
 select t_as('postgres');
 \echo '== Notifications iPhone : tests passés =='
+
+\echo '== Téléphone obligatoire pour commander =='
+select t_as('postgres');
+insert into auth.users values ('00000000-0000-0000-0000-0000000000f3', 'sanstel@test.fr');
+insert into public.profiles(id, name, phone, data) values ('00000000-0000-0000-0000-0000000000f3', 'Sans tel', '', '{}');
+select t_as('sanstel');
+select t_fail($$select t_order(('{"items":[{"id":"pomme","unit":"kg","q":1000}],"date":"' || t_date(2) || '","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"}')::jsonb)$$, 'numéro de téléphone', 'commande refusée sans numéro de téléphone');
+select t_ok(t_order(('{"items":[{"id":"pomme","unit":"kg","q":1000}],"date":"' || t_date(2) || '","address":"a","city":"Toulon","cp":"83000","phone":"06 22 33 44 55","pay":"Espèces"}')::jsonb)->'data'->>'phone' = '06 22 33 44 55', 'avec un numéro : commande acceptée, numéro enregistré pour le livreur');
+select t_as('postgres');

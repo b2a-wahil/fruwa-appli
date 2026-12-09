@@ -1,6 +1,6 @@
 // FRUWA : garde une copie de l'appli pour qu'elle s'ouvre même sans réseau.
 // Réseau d'abord (pour toujours avoir la dernière version), copie en secours.
-const CACHE='fruwa-v29';
+const CACHE='fruwa-v30';
 const FILES=['./','./index.html','./manifest.webmanifest','./supabase.js','./config.js','./splash.js','./app.js','./icones/fruwa-icone-180.png','./icones/fruwa-icone-192.png','./icones/fruwa-icone-512.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))); self.skipWaiting() });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE&&x!=='fruwa-badge').map(x=>caches.delete(x))))); self.clients.claim() });
