@@ -1,6 +1,7 @@
 FRUWA — application web installable (version d'essai)
 
-1. Dépose TOUT le contenu de ce dossier (index.html, manifest.webmanifest, sw.js, le dossier icones)
+1. Dépose TOUT le contenu de ce dossier (index.html, config.js, splash.js, app.js, supabase.js, manifest.webmanifest,
+   sw.js, .htaccess, le dossier icones)
    dans un dossier de ton hébergement Hostinger, par ex. public_html/appli/
    (Gestionnaire de fichiers > Importer). Le site doit être en https (certificat SSL actif).
 2. Sur l'iPhone : ouvre l'adresse dans Safari (ex. https://fruwa.fr/appli/),

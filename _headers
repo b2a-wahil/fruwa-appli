@@ -1,0 +1,10 @@
+# En-têtes de sécurité HTTP — utilisés par Cloudflare Pages et Netlify (GitHub Pages les ignore).
+# Si FRUWA déménage chez l'un de ces hébergeurs, ce fichier s'applique tout seul.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://mecbtfctxyqmcxxaggug.supabase.co; connect-src 'self' https://mecbtfctxyqmcxxaggug.supabase.co wss://mecbtfctxyqmcxxaggug.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
