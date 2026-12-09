@@ -6,7 +6,7 @@ const types={'.html':'text/html','.js':'text/javascript','.json':'application/js
 let fails=0; const ok=(c,l)=>{ console.log((c?'OK  ':'ÉCHEC ')+l); if(!c) fails++ };
 const q=(sql,v)=>pool.query(sql,v).then(r=>r.rows);
 const C='00000000-0000-0000-0000-0000000000c1';
-async function page(b){ const ctx=await b.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}); const p=await ctx.newPage(); p.errs=[];
+async function page(b){ const ctx=await b.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',timezoneId:'Europe/Paris'}); const p=await ctx.newPage(); p.errs=[];
   p.on('pageerror',e=>p.errs.push(e.message));
   await p.route(SITE+'/**',r=>{ let f=new URL(r.request().url()).pathname; if(f==='/') f='/index.html'; f=path.join(ROOT,f);
     if(!fs.existsSync(f)) return r.fulfill({status:404,body:''}); r.fulfill({status:200,contentType:types[path.extname(f)]||'application/octet-stream',body:fs.readFileSync(f)}) });

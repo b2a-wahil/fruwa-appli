@@ -7,7 +7,7 @@ const XSS='<img src=x data-xss=1 onerror="window.__xss=1">';
 let fails=0; const ok=(c,l)=>{ console.log((c?'OK  ':'ÉCHEC ')+l); if(!c) fails++ };
 const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png'};
 async function newPage(browser,log){
-  const ctx=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});
+  const ctx=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',timezoneId:'Europe/Paris'});
   const page=await ctx.newPage(); page.csp=[]; page.errs=[];
   page.on('console',m=>{ const t=m.text(); if(/Content Security Policy|Refused to/i.test(t)) page.csp.push(t) });
   page.on('pageerror',e=>page.errs.push(e.message));

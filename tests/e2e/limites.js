@@ -5,7 +5,7 @@ const ROOT=path.resolve(__dirname,'../..'), SITE='https://fruwa.test', SB='https
 const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png'};
 let fails=0; const ok=(c,l)=>{ console.log((c?'OK  ':'ÉCHEC ')+l); if(!c) fails++ };
 const q=(sql,v)=>pool.query(sql,v).then(r=>r.rows);
-async function page(b){ const p=await (await b.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'})).newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message));
+async function page(b){ const p=await (await b.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',timezoneId:'Europe/Paris'})).newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message));
   await p.route(SITE+'/**',r=>{ let f=new URL(r.request().url()).pathname; if(f==='/') f='/index.html'; f=path.join(ROOT,f); r.fulfill({status:fs.existsSync(f)?200:404,contentType:types[path.extname(f)]||'text/plain',body:fs.existsSync(f)?fs.readFileSync(f):''}) });
   await p.route(/fonts/,r=>r.fulfill({status:200,contentType:'text/css',body:''})); await attach(p,{url:SB}); return p }
 (async()=>{

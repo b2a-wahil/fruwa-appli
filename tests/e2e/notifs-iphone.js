@@ -13,7 +13,7 @@ const fakeIphone=perm=>`window.__perm=${JSON.stringify(perm)}; const L={};
     requestPermissions:async()=>({receive:window.__perm}),
     register:async()=>{ window.__registered=(window.__registered||0)+1; setTimeout(()=>L.registration&&L.registration({value:'${TOKEN}'}),50) },
     tap:()=>L.pushNotificationActionPerformed&&L.pushNotificationActionPerformed({}) }}};`;
-async function page(b,perm){ const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}); const p=await ctx.newPage(); p.errs=[];
+async function page(b,perm){ const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block',timezoneId:'Europe/Paris'}); const p=await ctx.newPage(); p.errs=[];
   p.on('pageerror',e=>p.errs.push(e.message)); await p.addInitScript(fakeIphone(perm));
   await p.route(SITE+'/**',r=>{ let f=new URL(r.request().url()).pathname; if(f==='/') f='/index.html'; f=path.join(ROOT,f);
     if(!fs.existsSync(f)) return r.fulfill({status:404,body:''}); r.fulfill({status:200,contentType:types[path.extname(f)]||'application/octet-stream',body:fs.readFileSync(f)}) });
@@ -53,7 +53,7 @@ async function loginAndAccount(p){ await p.goto(SITE+'/#app'); await p.waitForTi
   ok([p].every(x=>!x.errs.length),'aucune erreur JavaScript '+p.errs.join(' | '));
 
   // Sur le site web normal (pas l'appli), rien ne change
-  const ctx=await b.newContext({serviceWorkers:'block'}); const w=await ctx.newPage(); w.errs=[]; w.on('pageerror',e=>w.errs.push(e.message));
+  const ctx=await b.newContext({serviceWorkers:'block',timezoneId:'Europe/Paris'}); const w=await ctx.newPage(); w.errs=[]; w.on('pageerror',e=>w.errs.push(e.message));
   await w.route(SITE+'/**',r=>{ let f=new URL(r.request().url()).pathname; if(f==='/') f='/index.html'; f=path.join(ROOT,f); r.fulfill({status:fs.existsSync(f)?200:404,contentType:types[path.extname(f)]||'text/plain',body:fs.existsSync(f)?fs.readFileSync(f):''}) });
   await w.route(/fonts/,r=>r.abort()); await attach(w,{url:SB}); await w.goto(SITE+'/#produits'); await w.waitForTimeout(800);
   ok(await w.evaluate(()=>!isNative()&&natPN()===null)&&!w.errs.length,'site web : pas de mode iPhone, aucune erreur');
