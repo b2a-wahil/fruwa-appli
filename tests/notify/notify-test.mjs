@@ -69,6 +69,15 @@ clear(); r=await call('tok-client',{action:'arrive',order_id:5});
 ok(r.status===403&&apple.length===0,'« J\'arrive » : un client ne peut pas l\'envoyer');
 clear(); r=await call('tok-admin',{action:'arrive',order_id:6});
 ok(r.body.sent===0&&apple.length===0,'« J\'arrive » : rien si la commande n\'est pas en livraison');
+// 3c. Commande modifiée par le client : l'équipe est prévenue
+reset(); T.orders[0]={id:5,user_id:C,status:'En attente',data:{modified:new Date().toISOString(),sub:1200,fee:399,city:'Toulon',date:'2026-12-12',slot:'18:00-20:00'}}; clear();
+r=await call('tok-client',{action:'modified',order_id:5});
+ok(apple.length===1&&apple[0].token==='ee'.repeat(32)&&web.length===1&&web[0].to.endsWith('/admin')&&apple[0].body.aps.alert.title==='Commande F-1005 modifiée'&&/15,99.*Toulon.*2026-12-12 \(18:00-20:00\)/.test(apple[0].body.aps.alert.body),'commande modifiée : seule l\'équipe est prévenue (« '+(apple[0]?.body.aps.alert.title||'')+' · '+(apple[0]?.body.aps.alert.body||'')+' »)');
+clear(); r=await call('tok-admin',{action:'modified',order_id:5});
+ok(r.status===403&&apple.length===0,'commande modifiée : seul le client propriétaire peut déclencher l\'alerte');
+T.orders[0].data.modified='2020-01-01T00:00:00Z'; clear(); r=await call('tok-client',{action:'modified',order_id:5});
+ok(r.body.sent===0&&apple.length===0,'vieille modification : pas de rappel en boucle');
+reset();
 // 4. Commande d'un compte supprimé : personne
 clear(); r=await call('tok-admin',{action:'status',order_id:6});
 ok(r.body.sent===0&&apple.length===0&&web.length===0,'commande d\'un compte supprimé : aucune notification');

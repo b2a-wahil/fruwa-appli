@@ -179,3 +179,60 @@ select t_ok((select (t_items(d0, '[{"id":"pomme","unit":"kg","q":500}]')->>'id')
 select t_as('postgres');
 update public.shop set data = jsonb_set(data, '{products}', (select jsonb_agg(x - 'dayMax') from jsonb_array_elements(data->'products') x)) where id = 1;
 \echo '== Stock par jour : tests passés =='
+
+\echo '== Modification de commande par le client =='
+select t_as('postgres');
+insert into auth.users values ('00000000-0000-0000-0000-0000000000f5', 'modif@test.fr');
+insert into public.profiles(id, name, phone, data) values ('00000000-0000-0000-0000-0000000000f5', 'Modif', '0644444444', '{}');
+insert into public.fw_adjust(user_id, delta, reason) values ('00000000-0000-0000-0000-0000000000f5', 100, 'test');
+update public.shop set data = jsonb_set(data, '{settings,capacity}', '10') where id = 1;
+update public.orders set status = 'Annulée' where data->>'date' in (select unnest(array[d0, d5])::text from t_s);
+create temp table t_m(id bigint, created text); grant all on t_m to authenticated;
+create or replace function t_req(d date, items text, extra text default '') returns jsonb language sql as $$
+  select ('{"items":' || items || ',"date":"' || d || '","address":"1 rue A","city":"Toulon","cp":"83000","pay":"Espèces"' || extra || '}')::jsonb $$;
+grant execute on function t_req(date, text, text) to authenticated;
+select t_as('modif');
+insert into t_m select (r->>'id')::bigint, r->'data'->>'created' from (select t_order(t_req(d0, '[{"id":"pomme","unit":"kg","q":2000}]', ',"fwUse":100')) r from t_s) x;
+select t_ok((select public.my_fruwies() = 0), 'commande avec 100 Fruwies : solde à 0');
+select t_ok((select (public.modify_order(id, t_req(d0, '[{"id":"pomme","unit":"kg","q":2000},{"id":"ananas","unit":"piece","q":1}]', ',"fwUse":100,"address":"2 rue B","pay":"Carte (terminal)"'))->>'id')::bigint = id from t_m, t_s),
+  'modification acceptée, même numéro de commande (les 100 Fruwies déjà utilisés restent utilisables)');
+select t_ok((select count(*) = 1 and bool_and(data->>'sub' = '990' and data->>'address' = '2 rue B' and data->>'pay' = 'Carte (terminal)'
+  and data->>'modified' is not null and data->>'created' = (select created from t_m, t_s) and status = 'En attente' and data->'log'->0->>'text' = 'Commande modifiée par le client')
+  from public.orders where user_id = '00000000-0000-0000-0000-0000000000f5'), 'produits, adresse et paiement mis à jour ; prix recalculé (7 € + 2,90 €) ; date de création gardée ; historique');
+select t_ok((select public.my_fruwies() = 0), 'Fruwies : pas de double déduction');
+select t_ok((select (public.modify_order(id, t_req(d5, '[{"id":"pomme","unit":"kg","q":1000}]'))->'data'->>'date') = (select d5::text from t_s) from t_m, t_s), 'changer de jour : accepté');
+select t_ok((select public.my_fruwies() = 100), 'Fruwies retirés de la commande : rendus au client');
+select t_fail($$select public.modify_order(id, t_req(d5, '[]')) from t_m, t_s$$, 'Panier vide', 'vider la commande (= l''annuler) : refusé');
+select t_ok((select status = 'En attente' and data->>'sub' = '350' from public.orders where id = (select id from t_m, t_s)), 'après un refus : la commande reste inchangée');
+-- jour complet : la commande elle-même ne compte pas
+select t_as('postgres'); update public.shop set data = jsonb_set(data, '{settings,capacity}', '1') where id = 1;
+update public.orders set status = 'Annulée' where data->>'date' = (select d5::text from t_s) and id <> (select id from t_m, t_s);
+select t_as('modif');
+select t_ok((select (public.modify_order(id, t_req(d5, '[{"id":"pomme","unit":"kg","q":1500}]'))->>'id') is not null from t_m, t_s), 'jour limité à 1 et déjà pris par cette commande : modification acceptée');
+select t_as('postgres'); update public.shop set data = jsonb_set(data, '{settings,capacity}', '10') where id = 1;
+-- après l'heure limite de 21 h, le jour déjà choisi reste modifiable (jusqu'à minuit la veille)
+update public.orders set data = jsonb_set(data, '{date}', to_jsonb((now() at time zone 'Europe/Paris')::date + 1)) where id = (select id from t_m, t_s);
+update public.shop set data = jsonb_set(data, '{settings,cutoff}', '0') where id = 1;
+select t_as('modif');
+select t_fail($$select t_order(t_req((now() at time zone 'Europe/Paris')::date + 1, '[{"id":"pomme","unit":"kg","q":1000}]'))$$, 'plus disponible', 'après 21 h : nouvelle commande pour demain refusée');
+select t_ok((select (public.modify_order(id, t_req((now() at time zone 'Europe/Paris')::date + 1, '[{"id":"pomme","unit":"kg","q":500}]'))->'data'->>'sub') = '175' from t_m, t_s), 'après 21 h : la commande de demain reste modifiable');
+select t_as('postgres'); update public.shop set data = jsonb_set(data, '{settings,cutoff}', '21') where id = 1;
+-- trop tard, mauvais statut, pas la sienne
+update public.orders set data = jsonb_set(data, '{date}', to_jsonb((now() at time zone 'Europe/Paris')::date)) where id = (select id from t_m, t_s);
+select t_as('modif');
+select t_fail($$select public.modify_order(id, t_req(d5, '[{"id":"pomme","unit":"kg","q":1000}]')) from t_m, t_s$$, 'Trop tard', 'jour de livraison commencé (après minuit) : modification refusée');
+select t_as('postgres'); update public.orders set data = jsonb_set(data, '{date}', (select to_jsonb(d5::text) from t_s)), status = 'En livraison' where id = (select id from t_m, t_s);
+select t_as('modif');
+select t_fail($$select public.modify_order(id, t_req(d5, '[{"id":"pomme","unit":"kg","q":1000}]')) from t_m, t_s$$, 'ne peut plus être modifiée', 'commande en livraison : refusé');
+select t_as('postgres'); update public.orders set status = 'En attente' where id = (select id from t_m, t_s);
+select t_as('cours');
+select t_fail($$select public.modify_order(id, t_req(d5, '[{"id":"pomme","unit":"kg","q":1000}]')) from t_m, t_s$$, 'introuvable', 'commande d''un autre client : refusé');
+do $$ begin update public.orders set status = 'Annulée' where id = (select id from t_m); exception when others then null; end $$;
+select t_as('modif');
+do $$ begin update public.orders set status = 'Annulée' where id = (select id from t_m); exception when others then null; end $$;
+select t_as('postgres');
+select t_ok((select status = 'En attente' from public.orders where id = (select id from t_m)), 'ni le client ni un autre ne peuvent l''annuler');
+select t_as('anon');
+select t_fail($$select public.modify_order(1, '{}'::jsonb)$$, 'permission denied', 'visiteur : refusé');
+select t_as('postgres');
+\echo '== Modification de commande : tests passés =='

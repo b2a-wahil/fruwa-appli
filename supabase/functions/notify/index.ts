@@ -99,6 +99,17 @@ Deno.serve(async (req) => {
       if (!o || !o.user_id || !STATUS[o.status]) return json({ sent: 0 });
       only = [o.user_id];
       text = `Votre commande F-${1000 + o.id} ${STATUS[o.status]}`;
+    } else if (body.action === "modified") {
+      const o = (await db.from("orders").select("*").eq("id", body.order_id).maybeSingle()).data;
+      if (!o || o.user_id !== user.id) return json({ error: "Commande introuvable." }, 403);
+      const d = o.data || {};
+      if (!d.modified || !recent(d.modified, 10)) return json({ sent: 0 });
+      const total = (d.sub || 0) - (d.welcome || 0) - (d.promoDisc || 0) - (d.fwDisc || 0) + (d.fee || 0);
+      const staff = ((await db.from("staff").select("user_id")).data || []).map((x: { user_id: string }) => x.user_id);
+      if (!staff.length) return json({ sent: 0 });
+      only = staff;
+      title = `Commande F-${1000 + o.id} modifiée`;
+      text = `${eur(total)} · ${d.city || ""} · livraison le ${d.date || ""}${d.slot ? " (" + d.slot + ")" : ""}`;
     } else if (body.action === "arrive") {
       if (!role) return json({ error: "Réservé à l'équipe." }, 403);
       const o = (await db.from("orders").select("id,user_id,status").eq("id", body.order_id).maybeSingle()).data;

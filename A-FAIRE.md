@@ -5,7 +5,7 @@ Liste gardée dans le dépôt pour ne rien oublier d'une session à l'autre.
 ## Idées validées, à faire plus tard
 - [ ] **Zone FAQ** dans l'appli et sur le site : uniquement les vraies règles de FRUWA
       (zone de livraison, commande avant 21 h livrée le lendemain, paiement à la livraison,
-      Fruwies, parrainage, annulation). À rédiger avec W : ne rien inventer.
+      Fruwies, parrainage ; commande modifiable jusqu'à minuit la veille, pas d'annulation). À rédiger avec W : ne rien inventer.
 - [ ] **Bouton « Nous contacter »** (WhatsApp ou appel) : il faut le numéro pro de W.
 - [ ] **Service client** (demandé par W) : une rubrique « Aide » sur le site et dans l'appli qui regroupe
       la FAQ, le bouton « Nous contacter » et un formulaire « Un problème avec ma commande ? »
@@ -13,6 +13,7 @@ Liste gardée dans le dépôt pour ne rien oublier d'une session à l'autre.
       Les demandes arrivent dans l'admin (onglet dédié + notification), W répond et le client voit
       la réponse dans « Mes commandes ». À demander à W avant : numéro/e-mail pro, horaires de réponse,
       règle en cas de produit abîmé ou manquant (remboursement, avoir en Fruwies, remplacement ?).
+      (Règle déjà donnée par W : modification jusqu'à minuit la veille, pas d'annulation.)
 
 ## Avant l'App Store
 - [ ] Tester l'appli sur iPhone avec Xcode 26 (étapes dans `app-ios/LISEZMOI.md`).
