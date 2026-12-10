@@ -27,3 +27,7 @@ Liste gardée dans le dépôt pour ne rien oublier d'une session à l'autre.
 - [ ] Compte Apple Developer (99 €/an) : seulement quand W décide de publier.
 - [ ] Secrets Apple (APNS_…) dans Supabase pour les notifications iPhone.
 - [ ] Notifications Android (projet Firebase).
+
+## Règles TikTok (données par W)
+- 5 hashtags maximum par description.
+- Le hashtag et le nom de la marque sur TikTok : **fruwa83** (pas « fruwa »).
