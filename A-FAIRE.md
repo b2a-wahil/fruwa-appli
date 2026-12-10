@@ -15,6 +15,11 @@ Liste gardée dans le dépôt pour ne rien oublier d'une session à l'autre.
       règle en cas de produit abîmé ou manquant (remboursement, avoir en Fruwies, remplacement ?).
       (Règle déjà donnée par W : modification jusqu'à minuit la veille, pas d'annulation.)
 
+## À faire dans Supabase (côté W)
+- [ ] Redéployer la fonction Notify (Edge Functions › Notify › Code : coller `supabase/functions/notify/index.ts`, puis Deploy)
+      pour les notifications « J'arrive » et « Commande modifiée ».
+- [ ] Vérifier que le fichier 15 est actif : `select exists (select 1 from pg_proc where proname = 'modify_order');` → true.
+
 ## Avant l'App Store
 - [ ] Tester l'appli sur iPhone avec Xcode 26 (étapes dans `app-ios/LISEZMOI.md`).
 - [ ] Contenu définitif : vrais prix, photos, SIRET et coordonnées (mentions légales, CGV),
