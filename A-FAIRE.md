@@ -7,6 +7,12 @@ Liste gardée dans le dépôt pour ne rien oublier d'une session à l'autre.
       (zone de livraison, commande avant 21 h livrée le lendemain, paiement à la livraison,
       Fruwies, parrainage, annulation). À rédiger avec W : ne rien inventer.
 - [ ] **Bouton « Nous contacter »** (WhatsApp ou appel) : il faut le numéro pro de W.
+- [ ] **Service client** (demandé par W) : une rubrique « Aide » sur le site et dans l'appli qui regroupe
+      la FAQ, le bouton « Nous contacter » et un formulaire « Un problème avec ma commande ? »
+      (produit manquant, abîmé, erreur, retard…) relié au numéro de commande, avec photo possible.
+      Les demandes arrivent dans l'admin (onglet dédié + notification), W répond et le client voit
+      la réponse dans « Mes commandes ». À demander à W avant : numéro/e-mail pro, horaires de réponse,
+      règle en cas de produit abîmé ou manquant (remboursement, avoir en Fruwies, remplacement ?).
 
 ## Avant l'App Store
 - [ ] Tester l'appli sur iPhone avec Xcode 26 (étapes dans `app-ios/LISEZMOI.md`).
