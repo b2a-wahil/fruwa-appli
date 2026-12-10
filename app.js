@@ -1597,10 +1597,15 @@ AV.account=()=>{ const a=me(); if(!a) return `<h2 style="font-size:1.6rem">Mon c
   ${notifs.length?`<div class="ap-sec"><h3>Notifications</h3></div>${notifs.map(n=>`<div class="notif small"><span>${esc(n.text)}</span></div>`).join('')}`:''}
   ${themeBox()}
   <button class="ap-btn ghost" data-act="logout">Se déconnecter</button>
-  <div class="ap-list"><a href="#mentions" style="text-decoration:none;color:inherit">Mentions légales <span>›</span></a><a href="#cgv" style="text-decoration:none;color:inherit">Conditions de vente <span>›</span></a><a href="#confidentialite" style="text-decoration:none;color:inherit">Confidentialité <span>›</span></a></div>
+  <div class="ap-list"><button data-act="a-legal" data-id="mentions">Mentions légales <span>›</span></button><button data-act="a-legal" data-id="cgv">Conditions de vente <span>›</span></button><button data-act="a-legal" data-id="confidentialite">Confidentialité <span>›</span></button></div>
   <button class="link small danger" data-act="delAccount" style="align-self:center">${S.confirmDel==='account'?'Confirmer : supprimer définitivement mon compte':'Supprimer mon compte'}</button>
   ${S.confirmDel==='account'?`<p class="small muted" style="text-align:center">Vos informations seront effacées et vos ${nfw(Math.max(0,balance(a.id)))} perdus.</p><button class="link small" data-act="cancelDel" style="align-self:center">Annuler</button>`:''}
   ${proLink}`};
+/* Pages légales affichées dans l'appli (sans quitter l'appli pour le site) */
+const LEGAL={mentions:'Mentions légales',cgv:'Conditions de vente',confidentialite:'Confidentialité'};
+AV.legal=()=>{ const A=AP(), k=LEGAL[A.legal]?A.legal:'cgv', back=me()?'account':'home';
+  const html=V[k]().replace(/<a href="#(mentions|cgv|confidentialite)"([^>]*)>/g,(m,id)=>`<a href="#app" data-act="a-legal" data-id="${id}">`);
+  return `<button class="ap-btn ghost" data-act="a-tab" data-id="${back}" style="justify-self:start;width:auto;padding:8px 16px">‹ Retour</button><div class="ap-legal">${html}</div>` };
 AV.pro=()=>{ const m=staffMe();
   if(!m) return `<button class="link small" data-act="a-tab" data-id="account" style="align-self:flex-start">‹ Retour</button>
     <h2 style="font-size:1.6rem">Espace pro</h2><p class="small muted">Réservé à l'équipe FRUWA : livreurs et administration.</p>
@@ -1628,7 +1633,7 @@ function appSheet(){ const A=AP(), p=sprod(A.sheet); if(!p) return ''; const g=A
     ${p.est?`<p class="small muted" style="text-align:center;margin:0">${EST_NOTE} Environ ${kg(p.pw*g)}.</p>`:''}<button class="ap-btn go" data-act="a-add">${S.cart.p[p.id]?'Mettre à jour':'Ajouter'} · ${p.est?'≈ ':''}${eur(linePrice(p,g))}</button>`}
     ${S.cart.p[p.id]?'<button class="ap-btn ghost" data-act="a-remove">Retirer du panier</button>':''}
   </div>`}
-function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me() && A.tab!=='pro'; const n=totals().count;
+function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me() && A.tab!=='pro' && A.tab!=='legal'; const n=totals().count;
   const tabs=[['home','Accueil','home'],['shop','Boutique','shop'],['cart','Panier','cart'],['fruwies','Fruwies','fruwies'],['orders','Commandes','orders'],['account','Compte','account']];
   const html=`<div class="stage"><div class="intro">
       <span class="tag or" style="justify-self:start">Aperçu de l'application</span>
@@ -1640,7 +1645,7 @@ function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me()
     <div class="phone"><div class="screen">
       <div class="ap-status"><span>9:41</span><div class="island"></div><span class="ic"><i style="width:16px;height:9px"></i><i style="width:22px;height:11px;border-radius:3px"></i></span></div>
       <div class="demo-note">Version d’essai · prix d’exemple · commandes envoyées à FRUWA</div><div class="ap-view" id="apView">${gate?AV.gate():AV[A.tab]()}</div>
-      <nav ${gate?'hidden':''} class="ap-tabbar" aria-label="Navigation de l'application">${tabs.map(([k,l,i])=>`<button data-act="a-tab" data-id="${k}" ${A.tab===k||(k==='cart'&&A.tab==='checkout')||(k==='account'&&A.tab==='pro')?'aria-current="page"':''}>${aicon(i)}${l}${k==='cart'&&n?`<span class="ap-badge">${n}</span>`:''}</button>`).join('')}</nav>
+      <nav ${gate?'hidden':''} class="ap-tabbar" aria-label="Navigation de l'application">${tabs.map(([k,l,i])=>`<button data-act="a-tab" data-id="${k}" ${A.tab===k||(k==='cart'&&A.tab==='checkout')||(k==='account'&&(A.tab==='pro'||A.tab==='legal'))?'aria-current="page"':''}>${aicon(i)}${l}${k==='cart'&&n?`<span class="ap-badge">${n}</span>`:''}</button>`).join('')}</nav>
       ${appSheet()}
       ${A.push&&Date.now()-(A.pushAt||0)<3500?`<div class="ap-push ${A.pushAnim?'anim':''}" role="status" data-act="a-push-close" style="cursor:pointer"><span class="ico">FRU</span><span><b>FRUWA</b><br>${esc(A.push)}</span></div>`:''}
     </div></div></div>`;
@@ -1797,6 +1802,7 @@ document.addEventListener('click',async e=>{
     /* application */
     case 'push-on': { const b=a; b.disabled=true; const r=await pushEnable(); b.disabled=false; toast(r.ok?'Notifications activées ✓':r.err); render(true); return }
     case 'resetAgain': S.resetSent=null; render(true); return;
+    case 'a-legal': { if(!LEGAL[id]) return; A.legal=id; A.tab='legal'; A.sheet=null; render(false); document.getElementById('apView')?.scrollTo?.(0,0); save(); return }
     case 'a-tab': A.tab=id; A.sheet=null; if(id==='checkout'&&!S.session){ /* formulaire de connexion affiché */ } render(false); save(); return;
     case 'a-cat': A.cat=id; A.sub=''; A.tab='shop'; break;
     case 'a-theme': S.theme=id; applyTheme(); break;
