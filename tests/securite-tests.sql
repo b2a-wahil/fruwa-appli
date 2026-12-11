@@ -60,7 +60,7 @@ select t_ok((r->'data'->>'sub')::int = 525 + 580 + 1950 and (r->'data'->>'fee'):
 select t_ok((r->'data'->'items'->0->>'est')::boolean and (r->'data'->>'sub')::int = 2 * 400,
   'pièce pesée : prix estimé = prix au kilo x poids moyen')
   from t_order(jsonb_build_object('items', '[{"id":"melon","unit":"piece","q":2}]'::jsonb, 'date', t_date(1), 'address', '1 rue Test', 'city', 'Toulon', 'cp', '83000', 'pay', 'Espèces')) r;
-select t_fail($$select t_order('{"items":[{"id":"pomme","unit":"kg","q":150}],"date":"$$ || t_date(0) || $$","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"}')$$, 'Quantité invalide', 'quantité hors tranches de 100 g');
+select t_fail($$select t_order('{"items":[{"id":"pomme","unit":"kg","q":125}],"date":"$$ || t_date(0) || $$","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"}')$$, 'Quantité invalide', 'quantité hors tranches de 50 g (125 g)');
 select t_fail($$select t_order('{"items":[{"id":"pomme","unit":"kg","q":-1000}],"date":"$$ || t_date(0) || $$","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"}')$$, 'Quantité invalide', 'quantité négative');
 select t_fail($$select t_order('{"items":[{"id":"cache","unit":"kg","q":1000}],"date":"$$ || t_date(0) || $$","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"}')$$, 'plus disponible', 'produit masqué');
 select t_fail($$select t_order('{"items":[{"id":"fini","unit":"kg","q":1000}],"date":"$$ || t_date(0) || $$","address":"a","city":"Toulon","cp":"83000","pay":"Espèces"}')$$, 'épuisé', 'produit épuisé');
@@ -150,6 +150,9 @@ select t_ok((select status = 'En livraison' and not (data ? 'rid') and not (data
 select t_fail($$update public.orders set data = jsonb_set(data, '{items,0}', (data->'items'->0) || '{"wr":2100,"c":1}') where id = 2$$, 'Pesée invalide', 'pesée avec un faux prix');
 update public.orders set data = jsonb_set(data, '{items,0}', (data->'items'->0) || '{"wr":2100,"c":840}') || '{"sub":1}' where id = 2;
 select t_ok((select (data->>'sub')::int = 840 from public.orders where id = 2), 'pesée juste : total recalculé par le serveur (8,40 €)');
+select t_as('postgres'); create temp table t_dc1 as select code from public.delivery_codes where order_id = 1; grant select on t_dc1 to authenticated;
+select t_as('livreur');
+select t_ok((public.check_delivery_code(1, (select code from t_dc1))->>'ok')::boolean, 'le livreur tape le code donné par le client');
 update public.orders set data = data || '{"payment":"Confirmé"}', status = 'Livrée' where id = 1;
 select t_fail($$update public.orders set data = data || '{"payment":"En attente"}' where id = 1$$, 'déjà confirmé', 'un livreur ne peut pas annuler un paiement');
 select t_fail($$update public.orders set status = 'En attente' where id = 1$$, 'déjà livrée', 'une commande livrée ne revient pas en arrière');

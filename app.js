@@ -49,7 +49,7 @@ const DEFAULT_SETTINGS = { open:true, minOrder:0, freeFrom:0, cutoff:21, capacit
 let MIN_ORDER, FREE_FROM, CUTOFF_H, CAPACITY, ZONES;
 /* FREE_FROM = 0 : la livraison n'est jamais offerte d'office ; MIN_ORDER = 0 : pas de minimum */
 const freeBy=sub=>FREE_FROM>0&&sub>=FREE_FROM;
-const STEP=100;
+const STEP=50;
 const FW = { PER_EURO:1, BLOCK:100, BLOCK_VALUE:500, REF_REWARD:50, WELCOME:500 };
 const T = { EARN:'Attribution après commande', USE:'Utilisation lors d\'une commande', ADMIN:'Correction administrative',
             CANCEL:'Annulation', REFUND:'Remboursement', REF:'Récompense de parrainage' };
@@ -137,7 +137,7 @@ async function saveSettings(){ const {open,minOrder,freeFrom,cutoff,capacity,day
 /* ================= OUTILS ================= */
 const $=s=>document.querySelector(s);
 const eur=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
-const kg=g=>g<1000?`${g} g`:`${(g/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})} kg`;
+const kg=g=>g<1000?`${g} g`:`${(g/1000).toLocaleString('fr-FR',{maximumFractionDigits:2})} kg`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const nfw=n=>`${n.toLocaleString('fr-FR')} Fruwie${Math.abs(n)>1?'s':''}`;
@@ -201,9 +201,9 @@ function migrateProducts(){ (S.products||[]).forEach(p=>{
   if(p.pk===undefined) p.pk=null;
   if(p.pw===undefined) p.pw=PW[p.id]??null;
   if(!hasKg(p)&&hasPc(p)&&S.costs&&S.costs[p.id]!=null&&S.costs[p.id+PC]==null){ S.costs[p.id+PC]=S.costs[p.id]; delete S.costs[p.id] } }) }
-function migrateCart(c){ if(!c||!c.p) return; for(const [k,q] of Object.entries(c.p)){ if(!k.endsWith(PC)&&q>0&&q<100){ delete c.p[k]; c.p[k+PC]=(c.p[k+PC]||0)+q } } }
+function migrateCart(c){ if(!c||!c.p) return; for(const [k,q] of Object.entries(c.p)){ if(!k.endsWith(PC)&&q>0&&q<STEP){ delete c.p[k]; c.p[k+PC]=(c.p[k+PC]||0)+q } } }
 function migrateAll(){ migrateProducts(); migrateCart(S.cart); Object.values(S.fav||{}).forEach(migrateCart);
-  if(S.pick) for(const [k,q] of Object.entries(S.pick)) if(!k.endsWith(PC)&&q<100) delete S.pick[k] }
+  if(S.pick) for(const [k,q] of Object.entries(S.pick)) if(!k.endsWith(PC)&&q<STEP) delete S.pick[k] }
 const weightTxt=t=>[t.grams?'≈ '+kg(t.grams):'',t.pieces?`${t.pieces} pièce${t.pieces>1?'s':''}`:''].filter(Boolean).join(' + ')||'—';
 /* Quantité tapée au clavier : « 1,5 kg », « 1,5 », « 750 g », « 750 » ou un nombre de pièces */
 function parseQty(p,str){
@@ -211,11 +211,11 @@ function parseQty(p,str){
   if(isPiece(p)){ const k=Math.floor(n); if(!(k>=1)) return null; return {q:Math.min(99,k),note:k>99?'Maximum 99 pièces par produit':''} }
   if(!(n>0)) return null;
   const g=/kg$/.test(s)?n*1000:/g$/.test(s)?n:(n>20?n:n*1000);   // sans unité : jusqu'à 20 = kilos, au-delà = grammes
-  const r=Math.min(50000,Math.max(100,Math.round(g/100)*100));
-  return {q:r,note:r!==Math.round(g)?`Arrondi à ${kg(r)} (par tranches de 100 g)`:''};
+  const r=Math.min(50000,Math.max(STEP,Math.round(g/STEP)*STEP));
+  return {q:r,note:r!==Math.round(g)?`Arrondi à ${kg(r)} (par tranches de ${STEP} g)`:''};
 }
 function qtyBox(p,q,{cls='stepper',dec='pdec',inc='pinc',act='qty',idp=''}={}){
-  const lbl=isPiece(p)?'1 pièce':'100 g';
+  const lbl=isPiece(p)?'1 pièce':STEP+' g';
   return `<div class="${cls}" role="group" aria-label="Quantité de ${esc(p.name)}"><button data-act="${dec}" data-id="${p.id}" aria-label="Moins ${lbl}" ${q<=stepOf(p)?'disabled':''}>−</button><input class="qtyin num" type="text" inputmode="decimal" id="${idp}q-${p.id}" data-act="${act}" data-id="${p.id}" value="${qtyVal(p,q)}" aria-label="Quantité de ${esc(p.name)}, modifiable au clavier"><button data-act="${inc}" data-id="${p.id}" aria-label="Plus ${lbl}">+</button></div>`;
 }
 /* Limite de commandes : par jour de la semaine (vide = règle générale, 0 = pas de livraison) et jours fermés */
@@ -423,6 +423,7 @@ function createOrder({accId,cart,date,slot='',address='',city='',cp='',phone='',
     notes:String(notes||'').trim().slice(0,200),repl:REPL.includes(repl)?repl:REPL[2],email:a.email};
   const sk=stockCheck(o.items,date); if(!sk.ok){ S.seq--; return sk }
   S.orders.push(o);
+  if(!(typeof CL!=='undefined'&&CL.on)) (S.dcodes||(S.dcodes={}))[o.id]=String(Math.floor(Math.random()*10000)).padStart(4,'0');
   if(o.welcome) a.welcomeUsed=true;
   if(fwUse){ addTx({acc:accId,type:T.USE,delta:-fwUse,order:o.id,reason:`Réduction de ${eur(fwDisc)} sur la commande ${o.id}`,key:'use:'+o.id});
     notify(accId,`Vous avez utilisé ${nfw(fwUse)} : ${eur(fwDisc)} de réduction sur la commande ${o.id}.`) }
@@ -677,7 +678,7 @@ V.accueil=()=>{
     <div>
       <span class="tag or">Commandez avant ${CUTOFF_H}h · livré demain</span>
       <h1 style="margin-top:10px">Vos fruits et légumes, au poids, livrés chez vous.</h1>
-      <p class="lead">Choisissez chaque produit et la quantité qu'il vous faut, à 100 g près. Pas de panier imposé.</p>
+      <p class="lead">Choisissez chaque produit et la quantité qu'il vous faut, à 50 g près. Pas de panier imposé.</p>
       <div class="ctas"><a class="btn go" href="#produits">Composer mon panier</a><a class="btn ghost" href="#app">Voir l'application</a></div>
     </div>
     <div class="hero-art">${['tomate','orange','banane','carotte','raisin','courgette','pomme','salade'].map(prod).filter(Boolean).map(p=>`<div style="--pc:${p.color}">${shape(p,64)}</div>`).join('')}</div>
@@ -690,7 +691,7 @@ V.accueil=()=>{
     <h2>Comment ça marche</h2>
     <ol class="steps">
       <li><h3>Choisissez vos produits</h3><p class="muted small">Fruits et légumes au poids, ou un de nos paniers.</p></li>
-      <li><h3>Réglez le poids</h3><p class="muted small">Par tranches de 100 g. Le prix se calcule tout seul.</p></li>
+      <li><h3>Réglez le poids</h3><p class="muted small">Par tranches de 50 g. Le prix se calcule tout seul.</p></li>
       <li><h3>Commandez avant ${CUTOFF_H}h</h3><p class="muted small">${[MIN_ORDER>0?`À partir de ${eur(MIN_ORDER)} de produits.`:'',esc(tarifText())+'.',FREE_FROM>0?`Offerte dès ${eur(FREE_FROM)}.`:''].filter(Boolean).join(' ')}</p></li>
       <li><h3>Payez à la livraison</h3><p class="muted small">En espèces ou par carte, le lendemain chez vous.</p></li>
     </ol>
@@ -717,7 +718,7 @@ V.produits=(filter)=>{
   const subs=[...new Set(visibleProducts().filter(p=>(filter==='produits'||p.cat===filter)&&p.sub).map(p=>p.sub))];
   if(S.sub && !subs.includes(S.sub)) S.sub='';
   return `<div class="block">
-    <div>${H1(filter==='produits'?'Tous les produits':esc(catName(filter)))}<p class="muted" style="margin-top:6px">Utilisez − et + ou tapez directement la quantité : au poids (par tranches de 100 g) ou à la pièce.</p></div>
+    <div>${H1(filter==='produits'?'Tous les produits':esc(catName(filter)))}<p class="muted" style="margin-top:6px">Utilisez − et + ou tapez directement la quantité : au poids (par tranches de 50 g) ou à la pièce.</p></div>
     <div class="shopbar">
       <input type="search" id="search" class="search" placeholder="Rechercher un fruit ou un légume" value="${esc(S.q||'')}" aria-label="Rechercher">
       <nav class="tabs" aria-label="Catalogues"><a href="#produits" ${filter==='produits'?'aria-current="page"':''}>Tous</a>${activeCats().map(c=>`<a href="${catHash(c.id)}" ${filter===c.id?'aria-current="page"':''}>${esc(c.name)}</a>`).join('')}</nav>
@@ -878,7 +879,7 @@ V.compte=()=>{
 
     ${(()=>{ const cur=orders.find(o=>o.status!=='Annulée'&&!(o.status==='Livrée'&&o.payment==='Confirmé')); if(!cur) return ''; const idx=STATUSES.indexOf(cur.status);
       return `<div class="panel"><h3>Suivi de ma commande ${esc(cur.id)}</h3><p class="small muted">Livraison ${fmtDate(fromIso(cur.date))} · ${esc(cur.city)}</p>
-      <ol class="ap-timeline">${STATUSES.map((st,i)=>`<li class="${i<idx||(i===idx&&st==='Livrée')?'done':i===idx?'now':''}"><span><b>${st==='En attente'?'Commande reçue':st}</b></span></li>`).join('')}</ol>${editBtn(cur)}</div>` })()}
+      <ol class="ap-timeline">${STATUSES.map((st,i)=>`<li class="${i<idx||(i===idx&&st==='Livrée')?'done':i===idx?'now':''}"><span><b>${st==='En attente'?'Commande reçue':st}</b></span></li>`).join('')}</ol>${codeBox(cur)}${editBtn(cur)}</div>` })()}
     <h3>Mes commandes</h3>
     ${orders.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Passée sur</th><th>Livraison</th><th>Produits payés</th><th>Statut</th><th>Fruwies</th><th>Mon avis</th><th></th></tr></thead><tbody>
       ${orders.map(o=>{const tx=S.ledger.find(t=>t.key==='earn:'+o.id);return `<tr><td>${esc(o.id)}</td><td>${o.source==='app'?'Application':'Site'}</td><td>${whenTxt(o)}</td><td class="num">${eur(paidProducts(o))}${o.promo?` <span class="small muted">(code ${esc(o.promo)})</span>`:''}</td><td>${esc(o.status)} · ${o.payment==='Confirmé'?'payée':'paiement à la livraison'}</td>
@@ -1032,7 +1033,7 @@ V.mentions=()=>`<div class="block legal">${legalHead('Mentions légales')}
   <h2>Propriété</h2><p>Les textes, logos, personnages et visuels FRUWA ne peuvent pas être réutilisés sans autorisation.</p></div>`;
 V.cgv=()=>`<div class="block legal">${legalHead('Conditions générales de vente')}
   <h2>1. Qui sommes-nous</h2><p>Les présentes conditions s'appliquent aux commandes passées sur le site et l'application FRUWA, édités par ${TODO('nom de l\'entrepreneur')} (voir les <a href="#mentions">mentions légales</a>).</p>
-  <h2>2. Commande</h2><ul><li>Un compte client est nécessaire pour commander.</li><li>Vous pouvez modifier votre commande (produits, jour, créneau, adresse, indications, paiement) jusqu'à minuit la veille de la livraison, depuis « Mon compte » ou l'application. Une commande ne peut pas être annulée.</li>${MIN_ORDER>0?`<li>Minimum de commande : ${eur(MIN_ORDER)} de produits.</li>`:''}<li>Commande avant ${CUTOFF_H} h la veille pour une livraison le lendemain (ou un jour suivant au choix), selon les jours de livraison proposés et dans la limite des places disponibles.</li><li>Les produits sont vendus au poids (par tranches de 100 g) ou à la pièce, selon le produit.</li></ul>
+  <h2>2. Commande</h2><ul><li>Un compte client est nécessaire pour commander.</li><li>Vous pouvez modifier votre commande (produits, jour, créneau, adresse, indications, paiement) jusqu'à minuit la veille de la livraison, depuis « Mon compte » ou l'application. Une commande ne peut pas être annulée.</li>${MIN_ORDER>0?`<li>Minimum de commande : ${eur(MIN_ORDER)} de produits.</li>`:''}<li>Commande avant ${CUTOFF_H} h la veille pour une livraison le lendemain (ou un jour suivant au choix), selon les jours de livraison proposés et dans la limite des places disponibles.</li><li>Les produits sont vendus au poids (par tranches de 50 g) ou à la pièce, selon le produit.</li></ul>
   <h2>3. Prix</h2><p>Les prix sont indiqués en euros (TVA non applicable, art. 293 B du CGI). Le prix payé est celui affiché au moment de la commande, pour le poids ou le nombre de pièces choisi.</p>
   <h2>4. Poids</h2><p>Vous payez le poids que vous avez choisi. FRUWA met toujours au moins ce poids. S'il y en a un peu plus à la préparation, c'est offert.</p>
   <h2>5. Produit manquant</h2><p>Si un produit n'est pas disponible, FRUWA suit le choix fait à la commande : remplacer par un produit proche, ne pas remplacer, ou vous appeler avant. ${TODO('Comment le prix est ajusté dans chaque cas')}</p>
@@ -1080,7 +1081,7 @@ function adCommandes(){
   ${S.orders.slice().reverse().map(o=>{const tx=S.ledger.filter(t=>t.order===o.id&&t.acc===o.acc&&(t.type===T.EARN||t.type===T.REFUND)).reduce((s,t)=>s+t.delta,0), credited=S.ledger.some(t=>t.key==='earn:'+o.id);
     const red=[o.welcome?`bienvenue −${eur(o.welcome)}`:'',o.promo?`${esc(o.promo)} ${o.promoDisc?'−'+eur(o.promoDisc):'(livraison)'}`:'',o.fwDisc?`Fruwies −${eur(o.fwDisc)}`:''].filter(Boolean).join('<br>')||'—';
     return `<tr><td>${esc(o.id)}${o.modified?`<br><span class="pill" title="Modifiée par le client le ${esc(fmtDT(o.modified))}">✏️ modifiée</span>`:''}</td><td>${o.source==='app'?'Appli':'Site'}</td><td>${esc(acct(o.acc)?.name)}<br><span class="small">${telLink(o)}</span></td><td>${whenTxt(o)}<br><span class="small muted">${esc(o.city)}</span></td><td class="num">${eur(o.sub)}</td><td class="small">${red}${o.refunded?`<br>remboursé ${eur(o.refunded)}`:''}</td>
-    <td><select data-act="status" data-id="${esc(o.id)}" aria-label="Statut ${esc(o.id)}" ${o.status==='Annulée'||o.status==='Livrée'?'disabled':''}>${STATUSES.concat('Annulée').map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></td>
+    <td><select data-act="status" data-id="${esc(o.id)}" aria-label="Statut ${esc(o.id)}" ${o.status==='Annulée'||o.status==='Livrée'?'disabled':''}>${STATUSES.concat('Annulée').map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>${o.codeOk?`<br><span class="small good" title="${esc(codeOkTxt(o))}">${o.codeOk.by==='admin'?'🔓 débloquée':'✓ code validé'}</span>`:o.status!=='Livrée'&&o.status!=='Annulée'?`<br><button class="btn ghost sm" type="button" data-act="unlock" data-id="${esc(o.id)}" title="Le livreur pourra valider la livraison sans le code du client">🔓 Débloquer sans code</button>`:''}</td>
     <td><select data-act="payment" data-id="${esc(o.id)}" aria-label="Paiement ${esc(o.id)}" ${o.status==='Annulée'||o.payment==='Confirmé'?'disabled':''}><option ${o.payment==='En attente'?'selected':''}>En attente</option><option ${o.payment==='Confirmé'?'selected':''}>Confirmé</option></select> <span class="small muted">${esc(o.pay)}</span></td>
     <td class="num">${credited?`<span class="plus">+${tx}</span>`:'<span class="muted">—</span>'}</td>
     <td>${o.status==='Livrée'&&paidProducts(o)-o.refunded>0?`<span class="row"><input type="number" step="0.01" min="0" id="rf-${o.id}" placeholder="€" style="width:80px;padding:6px 8px" aria-label="Montant remboursé"><button class="btn ghost sm" type="button" data-act="refund" data-id="${esc(o.id)}">Rembourser</button></span>`:'<span class="muted">—</span>'}</td></tr>`}).join('')}
@@ -1378,6 +1379,34 @@ async function staffLoginOnce(email,pw){
   if(m.role==='admin' && SH.user && !SH.canAdmin) return {ok:false,err:'Ce compte administrateur ne peut être utilisé que par le propriétaire de FRUWA.'};
   S.staffSession=m.id; return {ok:true,s:m};
 }
+/* Code de livraison : le client le donne au livreur, qui le tape pour pouvoir passer la commande « Livrée » */
+const dcodeOf=o=>S.dcodes?.[o.id]||'';
+function codeBox(o){ const c=dcodeOf(o); if(!c||o.codeOk||o.status==='Livrée'||o.status==='Annulée') return '';
+  return `<div class="dcode"><span class="small">Code de livraison</span><b class="num">${esc(c)}</b><span class="small muted">À donner au livreur quand il vous remet la commande, et à personne d'autre.</span></div>` }
+function codeOkTxt(o){ return o.codeOk?.by==='admin'?'Commande débloquée par l\'administration (sans code)':'Code de livraison validé' }
+async function checkCode(o,raw){ const c=String(raw||'').replace(/\D/g,'');
+  if(c.length!==4) return {ok:false,err:'Tapez le code de livraison à 4 chiffres donné par le client.'};
+  const blocked='Trop de codes faux : la commande est bloquée. Contactez l\'administrateur pour la débloquer.';
+  if(typeof CL!=='undefined'&&CL.on&&o.rid){
+    try{ const {data,error}=await CL.sb.rpc('check_delivery_code',{oid:o.rid,c});
+      if(error&&(error.code==='PGRST202'||/could not find the function/i.test(error.message||''))) return {ok:true};   // base pas encore à jour (fichier 16 pas lancé) : pas de code exigé
+      if(error) throw error;
+      if(!data.ok) return {ok:false,err:data.left>0?`Code incorrect. Encore ${data.left} essai${data.left>1?'s':''}.`:blocked};
+      o.codeOk=data.codeOk; if(data.log) (o.log||(o.log=[])).push(data.log); pushCall({action:'code',order_id:o.rid}); return {ok:true} }
+    catch(e){ return {ok:false,err:cloudErr(e)} } }
+  const T=(S.dtries||(S.dtries={})), n=T[o.id]||0;
+  if(!dcodeOf(o)) return {ok:false,err:'Pas de code pour cette commande : demandez à l\'administrateur de la débloquer.'};
+  if(n>=5) return {ok:false,err:blocked};
+  if(c!==dcodeOf(o)){ T[o.id]=n+1; return {ok:false,err:4-n>0?`Code incorrect. Encore ${4-n} essai${4-n>1?'s':''}.`:blocked} }
+  o.codeOk={by:'code',name:staffMe()?.name||'Livreur',at:new Date().toISOString()}; logOrder(o,'Code de livraison validé'); return {ok:true} }
+async function unlockDelivery(o){
+  if(!isStaffAdmin()) return {ok:false,err:'Réservé à l\'administrateur.'};
+  if(!o||o.status==='Livrée'||o.status==='Annulée') return {ok:false,err:'Commande déjà terminée.'};
+  if(o.codeOk) return {ok:true};
+  if(typeof CL!=='undefined'&&CL.on&&o.rid){
+    try{ const {data,error}=await CL.sb.rpc('unlock_delivery',{oid:o.rid}); if(error) throw error; o.codeOk=data.codeOk; if(data.log) (o.log||(o.log=[])).push(data.log); return {ok:true} }
+    catch(e){ return {ok:false,err:cloudErr(e)} } }
+  o.codeOk={by:'admin',name:'Administration',at:new Date().toISOString()}; logOrder(o,'Commande débloquée par l\'administrateur (sans code)'); return {ok:true} }
 function logOrder(o,text){ (o.log||(o.log=[])).push({at:new Date().toISOString(),by:staffMe()?.name||'Administration',text}) }
 function amountDue(o){ const prodDue=paidProducts(o)-o.refunded, free=freeBy(o.sub)||o.freeShip, fee=free?0:(o.fee??null); return {prod:prodDue,fee,total:prodDue+(fee||0)} }
 function ticketHTML(o){
@@ -1413,6 +1442,9 @@ function proActions(o){
       <label class="choice"><input type="radio" name="method" value="Carte (terminal)" ${o.pay!=='Espèces'?'checked':''}><span><b>Carte (terminal)</b></span></label>
     </div>
     <p style="font-size:1.1rem">Montant à encaisser : <b id="pro-due" class="num">${d.fee==null?eur(d.prod)+' + livraison':eur(d.total)}</b></p>
+    ${o.codeOk?`<p class="msg ok">✓ ${codeOkTxt(o)}</p>`:`<label class="f" for="pro-dcode">Code de livraison donné par le client<input type="text" id="pro-dcode" name="dcode" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 chiffres" style="font-size:1.4rem;letter-spacing:.3em;max-width:180px"></label>
+    <p class="small muted">Le client trouve son code dans « Mes commandes ». S'il ne l'a pas, appelez l'administrateur : il peut débloquer la commande.</p>
+    ${isStaffAdmin()?`<button class="btn ghost sm" type="button" data-act="unlock" data-id="${esc(o.id)}" style="justify-self:start">🔓 Débloquer sans code (administrateur)</button>`:''}`}
     <label class="cb" for="pro-handed"><input type="checkbox" id="pro-handed" name="handed"> La commande a été remise au client</label>
     <div class="err" data-err aria-live="polite"></div>
     <button class="btn go" type="submit">Valider la livraison et l'encaissement</button>
@@ -1569,7 +1601,7 @@ AV.orders=()=>{ const a=me(); if(!a) return `<p class="muted">Connectez-vous pou
   return `<h2 style="font-size:1.6rem">Mes commandes</h2>
   <div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(o.id)}</b><span class="small muted">${o.source==='app'?'via l\'application':'via le site'}</span></div><span>Livraison ${whenTxt(o)}</span>${o.status!=='Annulée'?estBox(estOrder(o),true):''}
     ${o.status==='Annulée'?'<p class="msg ko">Commande annulée</p>':`<ol class="ap-timeline">${STATUSES.map((s,i)=>`<li class="${i<idx||(i===idx&&s==='Livrée')?'done':i===idx?'now':''}"><span><b>${s==='En attente'?'Commande reçue':s}</b>${s==='Livrée'&&o.payment==='Confirmé'?'<br><small class="muted">Payée · Fruwies crédités</small>':''}</span></li>`).join('')}</ol>`}
-    <span class="small muted">Le statut est mis à jour par FRUWA depuis l'administration.</span>${editBtn(o,true)}
+    ${codeBox(o)}<span class="small muted">Le statut est mis à jour par FRUWA depuis l'administration.</span>${editBtn(o,true)}
     ${o.status==='Livrée'?`<span class="small"><b>Votre avis</b></span>${reviewBox(o)}`:''}
     ${o.items?`<button class="ap-btn ghost" data-act="reorder" data-id="${esc(o.id)}">Recommander la même chose</button>`:''}</div>
   ${os.slice(1).map(x=>`<div class="ap-card"><div style="display:flex;justify-content:space-between"><b>${esc(x.id)}</b><span>${esc(x.status)}</span></div><span class="small muted">${whenTxt(x)} · ${eur(paidProducts(x))}</span>${x.status==='Livrée'?reviewBox(x):''}${canEdit(x)?`<button class="link small" data-act="editOrder" data-id="${esc(x.id)}" style="justify-self:start">✏️ Modifier (jusqu'à ${editUntilTxt(x)})</button>`:''}${x.items?`<button class="link small" data-act="reorder" data-id="${esc(x.id)}" style="justify-self:start">Recommander</button>`:''}</div>`).join('')}`};
@@ -1772,6 +1804,7 @@ document.addEventListener('click',async e=>{
       if(typeof CL!=='undefined'&&CL.on&&CL.role!=='admin'){ const r=await cloudPromoCheck(v); if(!r.ok){ S.promoApplied=''; toast(r.err); render(true); return } }
       S.promoApplied=v; const pz=pricing(S.session,totals(),{promoCode:v}); if(pz.promo) toast(`Code ${v} appliqué`); break }
     case 'promoRemove': S.promoApplied=''; S.promoInput=''; break;
+    case 'unlock': { const uo=S.orders.find(x=>x.id===id); const r=await unlockDelivery(uo); if(!r.ok){ toast(r.err); return } toast(`Commande ${id} débloquée : le livreur peut valider la livraison sans code`); save(); render(true); return }
     case 'refund': { const v=Math.round(parseFloat(($('#rf-'+id).value||'').replace(',','.'))*100); if(!result(refundOrder(o,v),'Remboursement enregistré')) return; break }
     case 'adminAcc': S.adminAcc=id; break;
     case 'bordGo': { const [t,d]=String(id).split('|'); if(!['achats','tournee'].includes(t)) return; S.adminTab=t; S.adDay=d; break }
@@ -1949,6 +1982,7 @@ document.addEventListener('submit',async e=>{
     const o=S.orders.find(x=>x.id===v); if(!o) return fail(`Commande ${v||''} introuvable. Vérifiez le numéro (dans la maquette, seules les commandes passées dans ce navigateur sont visibles).`); S.proOrder=o.id; save(); render(true); return }
   if(form==='collect'){ const o=S.orders.find(x=>x.id===S.proOrder); if(!o) return;
     if(o.status==='Annulée') return fail('Cette commande est annulée.');
+    if(!o.codeOk){ const rc=await checkCode(o,F('dcode')); if(!rc.ok){ save(); return fail(rc.err) } save() }
     if((o.items||[]).some(it=>it.est)){ const w={}; o.items.forEach((it,i)=>{ if(it.est&&f.elements['wr-'+i]) w[i]=f.elements['wr-'+i].value }); weighOrder(o,w); if(needsWeigh(o)) return fail('Indiquez le poids réel de chaque produit à la pièce.') }
     if(amountDue(o).fee==null){ const v=parseFloat(F('fee').replace(',','.')); if(!(v>=0)) return fail('Indiquez les frais de livraison.'); o.fee=Math.round(v*100) }
     const method=f.querySelector('[name=method]:checked')?.value; if(!method) return fail('Choisissez le moyen de paiement.');
@@ -2254,6 +2288,7 @@ async function cloudPull(){
     try{ const {data:rw}=await CL.sb.rpc('my_referral_rewards'); (rw||[]).forEach(x=>{
       const t=addTx({acc:CL.user.id,type:T.REF,delta:FW.REF_REWARD,order:null,reason:`Première commande de ${x.name||'votre filleul'} livrée et payée`,key:'ref:'+x.filleul});
       if(t) notify(CL.user.id,`Merci ! Votre filleul ${x.name||''} a reçu sa première commande : vous gagnez ${nfw(FW.REF_REWARD)}.`) }) }catch(e){}
+    try{ const {data:dc,error:de}=await CL.sb.from('delivery_codes').select('order_id,code'); if(!de){ S.dcodes={}; (dc||[]).forEach(x=>{ const o=S.orders.find(y=>y.rid===x.order_id); if(o) S.dcodes[o.id]=x.code }) } }catch(e){}
     try{ const {data:rv}=await CL.sb.from('reviews').select('*'); (rv||[]).forEach(x=>{ const o=S.orders.find(y=>y.rid===x.order_id); if(o) o.review={stars:x.stars,text:x.text||'',at:x.updated_at||x.created_at} }) }catch(e){}
     CL.ok=true; save(); softRender();
   }catch(e){ CL.ok=false }

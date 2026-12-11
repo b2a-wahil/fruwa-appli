@@ -103,6 +103,8 @@ const q=(sql,v)=>pool.query(sql,v).then(r=>r.rows);
   ok(/administrateur/i.test(await pl.textContent('main'))&&!(await pl.$('[data-act=adminTab]')),'la page admin reste fermée au livreur');
   await pl.evaluate(()=>{ const o=S.orders.find(x=>x.sub===560); setStatus(o,'En livraison'); save() }); await pl.waitForTimeout(600);
   ok((await q(`select status from public.orders where (data->>'sub')::int=560`))[0].status==='En livraison','le livreur passe la commande « En livraison »');
+  { const [{code}]=await q(`select code from public.delivery_codes where order_id=(select id from public.orders where (data->>'sub')::int=560)`);
+    ok((await pl.evaluate(async c=>(await checkCode(S.orders.find(x=>x.sub===560),c)).ok,code)),'le livreur tape le code de livraison du client'); }
   await pl.evaluate(()=>{ const o=S.orders.find(x=>x.sub===560); o.collected={method:'Espèces',amount:903,at:new Date().toISOString(),by:'Livreur'}; setPayment(o,'Confirmé'); setStatus(o,'Livrée'); save() });
   await pl.waitForTimeout(600);
   rows=await q(`select status,data->>'payment' p from public.orders where (data->>'sub')::int=560`);
