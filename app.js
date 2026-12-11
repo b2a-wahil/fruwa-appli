@@ -1085,7 +1085,7 @@ function adCommandes(){
     <td><select data-act="status" data-id="${esc(o.id)}" aria-label="Statut ${esc(o.id)}" ${o.status==='Annulée'||o.status==='Livrée'?'disabled':''}>${STATUSES.concat('Annulée').map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>${o.codeOk?`<br><span class="small good" title="${esc(codeOkTxt(o))}">${o.codeOk.by==='admin'?'🔓 débloquée':'✓ code validé'}</span>`:o.status!=='Livrée'&&o.status!=='Annulée'?`<br><button class="btn ghost sm" type="button" data-act="unlock" data-id="${esc(o.id)}" title="Le livreur pourra valider la livraison sans le code du client">🔓 Débloquer sans code</button>`:''}</td>
     <td><select data-act="payment" data-id="${esc(o.id)}" aria-label="Paiement ${esc(o.id)}" ${o.status==='Annulée'||o.payment==='Confirmé'?'disabled':''}><option ${o.payment==='En attente'?'selected':''}>En attente</option><option ${o.payment==='Confirmé'?'selected':''}>Confirmé</option></select> <span class="small muted">${esc(o.pay)}</span></td>
     <td class="num">${credited?`<span class="plus">+${tx}</span>`:'<span class="muted">—</span>'}</td>
-    <td>${o.status==='Livrée'&&paidProducts(o)-o.refunded>0?`<span class="row"><input type="number" step="0.01" min="0" id="rf-${o.id}" placeholder="€" style="width:80px;padding:6px 8px" aria-label="Montant remboursé"><button class="btn ghost sm" type="button" data-act="refund" data-id="${esc(o.id)}">Rembourser</button></span>`:'<span class="muted">—</span>'}</td></tr>`}).join('')}
+    <td>${o.status==='Livrée'&&paidProducts(o)-o.refunded>0?`<span class="row"><input type="text" inputmode="decimal" step="0.01" min="0" id="rf-${o.id}" placeholder="€" style="width:80px;padding:6px 8px" aria-label="Montant remboursé"><button class="btn ghost sm" type="button" data-act="refund" data-id="${esc(o.id)}">Rembourser</button></span>`:'<span class="muted">—</span>'}</td></tr>`}).join('')}
   </tbody></table></div>`:`<div class="panel"><p class="muted">Aucune commande. Passez une commande sur le site ou dans l'application : elle apparaîtra ici.</p></div>`}`;
 }
 /* ---- jours de livraison qui ont des commandes ---- */
@@ -1205,10 +1205,10 @@ function adProduits(){
       <label class="f" for="np-origin">Origine<input type="text" id="np-origin" name="origin" placeholder="Ex. France, Var"></label>
       <label class="f" for="np-shape">Visuel temporaire<select id="np-shape" name="shape"><option value="round">Rond</option><option value="oval">Ovale</option><option value="small">Petits fruits</option><option value="long">Allongé</option><option value="nut">Fruit sec</option><option value="olive">Olives</option><option value="grape">Grappe</option></select></label>
       <label class="f" for="np-color">Couleur du visuel<input type="color" id="np-color" name="color" value="#9C7650" style="height:46px;padding:4px;width:100%"></label>
-      <label class="f" for="np-pk">Prix de vente au kilo (€)<input type="number" id="np-pk" name="pk" step="0.01" min="0" placeholder="vide = pas au poids"></label>
-      <label class="f" for="np-pp">Prix de vente à la pièce (€)<input type="number" id="np-pp" name="pp" step="0.01" min="0" placeholder="vide = pas à la pièce"></label>
-      <label class="f" for="np-buy">Prix d'achat au kilo (€)<input type="number" id="np-buy" name="buy" step="0.01" min="0"></label>
-      <label class="f" for="np-buyp">Prix d'achat à la pièce (€)<input type="number" id="np-buyp" name="buyp" step="0.01" min="0"></label>
+      <label class="f" for="np-pk">Prix de vente au kilo (€)<input type="text" inputmode="decimal" id="np-pk" name="pk" step="0.01" min="0" placeholder="vide = pas au poids"></label>
+      <label class="f" for="np-pp">Prix de vente à la pièce (€)<input type="text" inputmode="decimal" id="np-pp" name="pp" step="0.01" min="0" placeholder="vide = pas à la pièce"></label>
+      <label class="f" for="np-buy">Prix d'achat au kilo (€)<input type="text" inputmode="decimal" id="np-buy" name="buy" step="0.01" min="0"></label>
+      <label class="f" for="np-buyp">Prix d'achat à la pièce (€)<input type="text" inputmode="decimal" id="np-buyp" name="buyp" step="0.01" min="0"></label>
     </div><div class="err" data-err aria-live="polite"></div><button class="btn green sm" type="submit" style="justify-self:start">Ajouter le produit</button></form>
     <div class="tablewrap"><table><thead><tr><th>Produit</th><th>Photo</th><th>Catalogue</th><th>Sous-catégorie</th><th>Origine</th><th>Achat €/kg</th><th>Vente €/kg</th><th>Achat €/pièce</th><th>Vente €/pièce</th><th>Poids moyen d'une pièce (g)</th><th>Marge brute</th><th>Affiché d'abord</th><th>Visible</th><th>Épuisé</th><th>Max par jour de livraison</th><th>En avant</th><th></th></tr></thead><tbody>
     ${S.products.map(p=>{const buy=S.costs[p.id], buyp=S.costs[p.id+PC], money=c=>c!=null?(c/100).toFixed(2):'', mg=(sell,b,u)=>sell>0&&b!=null?`${eur(sell-b)}/${u} · ${Math.round((sell-b)/sell*100)} %`:'';
@@ -1217,10 +1217,10 @@ function adProduits(){
       <td><select id="cat-${p.id}" data-act="pcat" data-id="${p.id}" aria-label="Catégorie ${esc(p.name)}">${cats().map(c=>`<option value="${c.id}" ${c.id===p.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select></td>
       <td><input type="text" list="sublist" id="sub-${p.id}" data-act="psub" data-id="${p.id}" value="${esc(p.sub)}" style="width:170px" aria-label="Sous-catégorie ${esc(p.name)}"></td>
       <td><input type="text" id="or-${p.id}" data-act="porigin" data-id="${p.id}" value="${esc(p.origin)}" placeholder="à renseigner" style="width:140px" aria-label="Origine ${esc(p.name)}"></td>
-      <td><input type="number" step="0.01" min="0" id="buy-${p.id}" data-act="pbuy" data-id="${p.id}" value="${money(buy)}" placeholder="à saisir" aria-label="Prix d'achat au kilo ${esc(p.name)}"></td>
-      <td><input type="number" step="0.01" min="0" id="pk-${p.id}" data-act="ppk" data-id="${p.id}" value="${p.pk>0?money(p.pk):''}" placeholder="pas au poids" aria-label="Prix de vente au kilo ${esc(p.name)}"></td>
-      <td><input type="number" step="0.01" min="0" id="buyp-${p.id}" data-act="pbuy" data-id="${p.id}${PC}" value="${money(buyp)}" placeholder="à saisir" aria-label="Prix d'achat à la pièce ${esc(p.name)}"></td>
-      <td><input type="number" step="0.01" min="0" id="pp-${p.id}" data-act="ppp" data-id="${p.id}" value="${p.pp>0?money(p.pp):''}" placeholder="pas à la pièce" aria-label="Prix de vente à la pièce ${esc(p.name)}"></td>
+      <td><input type="text" inputmode="decimal" step="0.01" min="0" id="buy-${p.id}" data-act="pbuy" data-id="${p.id}" value="${money(buy)}" placeholder="à saisir" aria-label="Prix d'achat au kilo ${esc(p.name)}"></td>
+      <td><input type="text" inputmode="decimal" step="0.01" min="0" id="pk-${p.id}" data-act="ppk" data-id="${p.id}" value="${p.pk>0?money(p.pk):''}" placeholder="pas au poids" aria-label="Prix de vente au kilo ${esc(p.name)}"></td>
+      <td><input type="text" inputmode="decimal" step="0.01" min="0" id="buyp-${p.id}" data-act="pbuy" data-id="${p.id}${PC}" value="${money(buyp)}" placeholder="à saisir" aria-label="Prix d'achat à la pièce ${esc(p.name)}"></td>
+      <td><input type="text" inputmode="decimal" step="0.01" min="0" id="pp-${p.id}" data-act="ppp" data-id="${p.id}" value="${p.pp>0?money(p.pp):''}" placeholder="pas à la pièce" aria-label="Prix de vente à la pièce ${esc(p.name)}"></td>
       <td><input type="number" step="1" min="0" id="pw-${p.id}" data-act="ppw" data-id="${p.id}" value="${p.pw>0?p.pw:''}" placeholder="—" style="width:80px" aria-label="Poids moyen d'une pièce de ${esc(p.name)} en grammes"></td>
       <td class="num small">${marg||'<span class="muted">—</span>'}</td>
       <td><select id="un-${p.id}" data-act="punit" data-id="${p.id}" aria-label="Mode affiché d'abord pour ${esc(p.name)}" ${modesOf(p).length<2?'disabled':''}><option value="kg" ${defMode(p)==='kg'?'selected':''}>au poids</option><option value="piece" ${defMode(p)==='piece'?'selected':''}>à la pièce</option></select></td>
@@ -1239,8 +1239,8 @@ function adPromos(){
     <div class="grid4">
       <label class="f" for="pr-code">Code<input type="text" id="pr-code" name="code" placeholder="Ex. PRINTEMPS" style="text-transform:uppercase"></label>
       <label class="f" for="pr-type">Type<select id="pr-type" name="type"><option value="percent">Pourcentage</option><option value="amount">Montant en €</option><option value="freeship">Livraison offerte</option></select></label>
-      <label class="f" for="pr-value">Valeur (% ou €)<input type="number" id="pr-value" name="value" step="0.01" min="0"></label>
-      <label class="f" for="pr-min">Minimum de produits (€)<input type="number" id="pr-min" name="min" step="0.01" min="0" placeholder="aucun"></label>
+      <label class="f" for="pr-value">Valeur (% ou €)<input type="text" inputmode="decimal" id="pr-value" name="value" step="0.01" min="0"></label>
+      <label class="f" for="pr-min">Minimum de produits (€)<input type="text" inputmode="decimal" id="pr-min" name="min" step="0.01" min="0" placeholder="aucun"></label>
       <label class="f" for="pr-start">Début<input type="date" id="pr-start" name="start"></label>
       <label class="f" for="pr-end">Fin<input type="date" id="pr-end" name="end"></label>
       <label class="f" for="pr-max">Utilisations max (total)<input type="number" id="pr-max" name="maxUses" step="1" min="0" placeholder="illimité"></label>
@@ -1292,8 +1292,8 @@ function adClients(){
 }
 function adPaniers(){
   const row=b=>`<tr><td><b>${bName(b)}</b>${b.set?'':'<br><span class="ex">EX.</span> <span class="small muted">valeurs d\'exemple</span>'}</td>
-    <td><input type="number" step="0.01" min="0" id="bkpc-${b.id}" data-act="bkPc" data-id="${b.id}" value="${(b.pc/100).toFixed(2)}" style="width:90px" aria-label="Prix de ${esc(bName(b))} en euros"></td>
-    <td><input type="number" step="0.1" min="0" id="bkkg-${b.id}" data-act="bkKg" data-id="${b.id}" value="${b.kg}" style="width:80px" aria-label="Poids de ${esc(bName(b))} en kg"></td>
+    <td><input type="text" inputmode="decimal" step="0.01" min="0" id="bkpc-${b.id}" data-act="bkPc" data-id="${b.id}" value="${(b.pc/100).toFixed(2)}" style="width:90px" aria-label="Prix de ${esc(bName(b))} en euros"></td>
+    <td><input type="text" inputmode="decimal" step="0.1" min="0" id="bkkg-${b.id}" data-act="bkKg" data-id="${b.id}" value="${b.kg}" style="width:80px" aria-label="Poids de ${esc(bName(b))} en kg"></td>
     <td><input type="text" maxlength="300" id="bkcomp-${b.id}" data-act="bkComp" data-id="${b.id}" value="${esc(b.comp||'')}" placeholder="ex. pommes, bananes, oranges…" style="min-width:260px" aria-label="Composition de ${esc(bName(b))}"></td>
     <td><input type="checkbox" data-act="bkVis" data-id="${b.id}" ${b.visible!==false?'checked':''} aria-label="${esc(bName(b))} visible"></td></tr>`;
   return `<p class="small muted">Modifiez le prix, le poids et la composition de chaque panier. Chaque changement est enregistré dès que vous quittez la case, sur le site et dans l'application. Un panier décoché n'est plus proposé (il disparaît aussi des paniers en cours des clients). La mention « EX. » disparaît dès que vous modifiez le panier.</p>
@@ -1306,8 +1306,8 @@ function adReglages(){
   const s=S.settings;
   return `<form class="panel" data-form="settings" novalidate><h3>Règles de commande</h3>
     <div class="grid4">
-      <label class="f" for="st-min">Commande minimum (€, 0 = aucun)<input type="number" id="st-min" name="minOrder" step="0.5" min="0" value="${s.minOrder/100}"></label>
-      <label class="f" for="st-free">Livraison offerte dès (€, 0 = jamais)<input type="number" id="st-free" name="freeFrom" step="0.5" min="0" value="${s.freeFrom/100}"></label>
+      <label class="f" for="st-min">Commande minimum (€, 0 = aucun)<input type="text" inputmode="decimal" id="st-min" name="minOrder" step="0.5" min="0" value="${s.minOrder/100}"></label>
+      <label class="f" for="st-free">Livraison offerte dès (€, 0 = jamais)<input type="text" inputmode="decimal" id="st-free" name="freeFrom" step="0.5" min="0" value="${s.freeFrom/100}"></label>
       <label class="f" for="st-cut">Heure limite (la veille)<input type="number" id="st-cut" name="cutoff" step="1" min="0" max="23" value="${s.cutoff}"></label>
       <label class="f" for="st-cap">Commandes max par jour<input type="number" id="st-cap" name="capacity" step="1" min="1" value="${s.capacity}"></label>
     </div>
@@ -1320,12 +1320,12 @@ function adReglages(){
       <label class="choice"><input type="radio" name="feeMode" value="km" data-act="feeMode" ${s.feeMode!=='flat'?'checked':''}><span><b>Au kilomètre</b><small>Base + prix par km</small></span></label>
     </div>
     <div class="grid4" ${s.feeMode==='flat'?'':'hidden'}>
-      <label class="f" for="st-flat">Tarif unique (€)<input type="number" id="st-flat" name="flatFee" step="0.01" min="0" value="${isSet(s.flatFee)?(s.flatFee/100).toFixed(2):''}" placeholder="ex. 4,90"></label>
+      <label class="f" for="st-flat">Tarif unique (€)<input type="text" inputmode="decimal" id="st-flat" name="flatFee" step="0.01" min="0" value="${isSet(s.flatFee)?(s.flatFee/100).toFixed(2):''}" placeholder="ex. 4,90"></label>
     </div>
     <div class="grid4" ${s.feeMode==='flat'?'hidden':''}>
-      <label class="f" for="st-base">Prix de base (€)<input type="number" id="st-base" name="baseFee" step="0.01" min="0" value="${(s.baseFee/100).toFixed(2)}"></label>
-      <label class="f" for="st-km">Prix par km (€)<input type="number" id="st-km" name="perKm" step="0.01" min="0" value="${(s.perKm/100).toFixed(2)}"></label>
-      <label class="f" for="st-max">Frais maximum (€, vide = aucun)<input type="number" id="st-max" name="maxFee" step="0.01" min="0" value="${s.maxFee>0?(s.maxFee/100).toFixed(2):''}" placeholder="aucun"></label>
+      <label class="f" for="st-base">Prix de base (€)<input type="text" inputmode="decimal" id="st-base" name="baseFee" step="0.01" min="0" value="${(s.baseFee/100).toFixed(2)}"></label>
+      <label class="f" for="st-km">Prix par km (€)<input type="text" inputmode="decimal" id="st-km" name="perKm" step="0.01" min="0" value="${(s.perKm/100).toFixed(2)}"></label>
+      <label class="f" for="st-max">Frais maximum (€, vide = aucun)<input type="text" inputmode="decimal" id="st-max" name="maxFee" step="0.01" min="0" value="${s.maxFee>0?(s.maxFee/100).toFixed(2):''}" placeholder="aucun"></label>
       <label class="f" for="st-origin">Ville de départ<input type="text" id="st-origin" name="origin" value="${esc(s.origin)}"></label>
     </div>
     <p class="small muted">${s.feeMode==='flat'?'Le tarif unique s\'applique à toutes les communes, sauf celles qui ont leur propre tarif fixe dans le tableau ci-dessous.':'Formule : prix de base + prix par km × distance routière (aller simple). Une commune avec un tarif fixe ignore la formule.'} ${s.freeFrom>0?`La livraison reste offerte dès ${eur(s.freeFrom)} de produits.`:'Livraison jamais offerte d\'office (sauf code promo).'}</p>
@@ -1363,8 +1363,8 @@ function adReglages(){
   <div class="panel"><h3>Zones de livraison</h3>
     <div class="tablewrap" style="border:0"><table><thead><tr><th>Commune</th><th>Codes postaux</th><th>${s.feeMode==='flat'?'Distance (non utilisée)':`Distance depuis ${esc(s.origin)} (km)`}</th><th>Tarif fixe (€)</th><th>Frais appliqués</th></tr></thead><tbody>
     ${s.zones.map((z,i)=>{const f=deliveryFee(z.name,0,false);return `<tr><td><b>${esc(z.name)}</b><br><button class="btn ghost sm danger" data-act="zoneDel" data-id="${esc(z.name)}" style="margin-top:6px">${S.confirmDel==='zone:'+z.name?'Confirmer la suppression':'🗑 Supprimer'}</button></td><td>${esc(z.cps.join(', '))}</td>
-      <td><input type="number" step="0.1" min="0" id="zk-${i}" data-act="zoneKm" data-id="${i}" value="${isSet(z.km)?z.km:''}" placeholder="à renseigner" style="width:110px" aria-label="Distance ${esc(z.name)}"></td>
-      <td><input type="number" step="0.01" min="0" id="zf-${i}" data-act="zoneFee" data-id="${i}" value="${isSet(z.fee)?(z.fee/100).toFixed(2):''}" placeholder="auto" style="width:100px" aria-label="Tarif fixe ${esc(z.name)}"></td>
+      <td><input type="text" inputmode="decimal" step="0.1" min="0" id="zk-${i}" data-act="zoneKm" data-id="${i}" value="${isSet(z.km)?z.km:''}" placeholder="à renseigner" style="width:110px" aria-label="Distance ${esc(z.name)}"></td>
+      <td><input type="text" inputmode="decimal" step="0.01" min="0" id="zf-${i}" data-act="zoneFee" data-id="${i}" value="${isSet(z.fee)?(z.fee/100).toFixed(2):''}" placeholder="auto" style="width:100px" aria-label="Tarif fixe ${esc(z.name)}"></td>
       <td class="num">${f==null?'<span class="muted">à confirmer</span>':`<b>${eur(f)}</b>${isSet(z.fee)?' <span class="small muted">fixe</span>':''}`}</td></tr>`}).join('')}</tbody></table></div>
     <form data-form="addZone" class="grid3" novalidate>
       <label class="f" for="zn-name">Commune<input type="text" id="zn-name" name="name"></label>
@@ -1482,7 +1482,7 @@ function proActions(o){
     <h3>Livraison et encaissement</h3>
     ${deliveryAdjustHTML(o)}
     ${(o.items||[]).some(it=>it.est&&!it.rm)?`<div style="display:grid;gap:10px"><b>Pesée des produits à la pièce</b>${o.items.map((it,i)=>it.est&&!it.rm?`<label class="f" for="wr-${i}">${esc(it.name)} · ${it.q} pièce${it.q>1?'s':''} (≈ ${kg(it.pw*it.q)} prévus, ${eur(it.pkg)}/kg) : poids réel en grammes<input type="number" id="wr-${i}" name="wr-${i}" min="1" step="1" inputmode="numeric" value="${it.wr||''}" placeholder="ex. ${it.pw*it.q}"></label>`:'').join('')}<button class="btn ghost sm" type="button" data-act="proWeigh" style="justify-self:start">Calculer le prix réel</button></div>`:''}
-    ${d.fee==null?`<label class="f" for="pro-fee">Frais de livraison (€)<input type="number" id="pro-fee" name="fee" step="0.01" min="0" inputmode="decimal"></label><p class="small muted">Sur le vrai site, ils seront calculés automatiquement selon la distance.</p>`:''}
+    ${d.fee==null?`<label class="f" for="pro-fee">Frais de livraison (€)<input type="text" inputmode="decimal" id="pro-fee" name="fee" step="0.01" min="0"></label><p class="small muted">Sur le vrai site, ils seront calculés automatiquement selon la distance.</p>`:''}
     <div class="choices" role="radiogroup" aria-label="Moyen de paiement">
       <label class="choice"><input type="radio" name="method" value="Espèces" ${o.pay==='Espèces'?'checked':''}><span><b>Espèces</b></span></label>
       <label class="choice"><input type="radio" name="method" value="Carte (terminal)" ${o.pay!=='Espèces'?'checked':''}><span><b>Carte (terminal)</b></span></label>
@@ -1942,7 +1942,7 @@ document.addEventListener('change',async e=>{
     case 'adDay': S.adDay=a.value; break;
     case 'adMonth': S.adMonth=a.value; break;
     case 'reviewText-old': { const ro=S.orders.find(x=>x.id===id); if(ro?.review){ ro.review.text=a.value.trim().slice(0,300); toast('Commentaire enregistré') } break }
-    case 'pbuy': { if(a.value==='') delete S.costs[id]; else S.costs[id]=Math.round(parseFloat(a.value)*100); render(true); if(await saveCosts()) toast('Prix d\'achat enregistré'); save(); return }
+    case 'pbuy': { if(a.value==='') delete S.costs[id]; else S.costs[id]=Math.round(parseFloat(a.value.replace(',','.'))*100); render(true); if(await saveCosts()) toast('Prix d\'achat enregistré'); save(); return }
     case 'promoActive': { const pr=findPromo(id); pr.active=a.checked; render(true); if(await savePromo(pr)) toast(a.checked?'Code activé':'Code désactivé'); save(); return }
     case 'setOpen': { S.settings.open=a.checked; render(true); if(await saveSettings()) toast(a.checked?'Commandes ouvertes':'Commandes fermées, sur le site et l\'application'); save(); return }
     case 'status': { const before=S.ledger.length; if(result(setStatus(o,a.value),`Statut : ${a.value}`)) logOrder(o,`Statut : ${a.value}`); if(S.ledger.length>before) toast(`Fruwies crédités à ${acct(o.acc).name}`); break }
@@ -2019,17 +2019,17 @@ document.addEventListener('submit',async e=>{
     const name=F('name'), cts=v=>{const n=Math.round(parseFloat(String(v).replace(',','.'))*100);return n>0?n:null}, pk=cts(F('pk')), pp=cts(F('pp')), buy=F('buy'), buyp=F('buyp');
     if(!name||!(pk||pp)) return fail('Nom et au moins un prix de vente (au kilo ou à la pièce) obligatoires.');
     const id='p'+Date.now().toString(36), p={id,name,cat:F('cat'),unit:pk?'kg':'piece',sub:F('sub'),origin:F('origin'),pk,pp,color:F('color')||'#9AA59C',shape:F('shape')||'round',visible:true,order:Math.max(0,...S.products.map(x=>x.order??0))+1};
-    S.products.push(p); if(buy!==''){ S.costs[id]=Math.round(parseFloat(buy)*100) } if(buyp!==''){ S.costs[id+PC]=Math.round(parseFloat(buyp)*100) }
+    S.products.push(p); if(buy!==''){ S.costs[id]=Math.round(parseFloat(String(buy).replace(',','.'))*100) } if(buyp!==''){ S.costs[id+PC]=Math.round(parseFloat(String(buyp).replace(',','.'))*100) }
     render(true); const ok=await saveProduct(p); if(buy!==''||buyp!=='') await saveCosts(); if(ok) toast(`${name} ajouté au site et à l'application`); save(); return;
   }
   if(form==='addPromo'){
-    const code=F('code').toUpperCase().replace(/\s+/g,''), type=F('type'), val=parseFloat(F('value'));
+    const code=F('code').toUpperCase().replace(/\s+/g,''), type=F('type'), val=parseFloat(String(F('value')).replace(',','.'));
     if(!/^[A-Z0-9_-]{3,20}$/.test(code)) return fail('Le code doit faire 3 à 20 caractères (lettres, chiffres, - ou _).');
     if(findPromo(code)) return fail('Ce code existe déjà.');
     if(type!=='freeship' && !(val>0)) return fail('Indiquez la valeur de la réduction.');
     if(type==='percent' && val>100) return fail('Un pourcentage ne peut pas dépasser 100.');
     if(F('start')&&F('end')&&F('end')<F('start')) return fail('La date de fin est avant la date de début.');
-    const pr={code,type,value:type==='percent'?Math.round(val):type==='amount'?Math.round(val*100):0,min:F('min')?Math.round(parseFloat(F('min'))*100):0,start:F('start'),end:F('end'),
+    const pr={code,type,value:type==='percent'?Math.round(val):type==='amount'?Math.round(val*100):0,min:F('min')?Math.round(parseFloat(String(F('min')).replace(',','.'))*100):0,start:F('start'),end:F('end'),
       maxUses:Math.max(0,parseInt(F('maxUses'))||0),perClient:Math.max(0,parseInt(F('perClient'))||0),firstOrder:f.elements.firstOrder.checked,cumul:f.elements.cumul.checked,active:f.elements.active.checked,note:F('note'),created:iso(new Date())};
     S.promos.push(pr); render(true); if(await savePromo(pr)) toast(`Code ${code} créé : utilisable sur le site et l'application`); save(); return;
   }
