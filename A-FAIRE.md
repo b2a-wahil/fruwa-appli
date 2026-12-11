@@ -23,6 +23,10 @@ Liste gardée dans le dépôt pour ne rien oublier d'une session à l'autre.
       **Sans le fichier 17, les commandes de 50 g, 150 g… sont refusées par le serveur.**
 - [ ] Vérifier que le fichier 15 est actif : `select exists (select 1 from pg_proc where proname = 'modify_order');` → true.
 
+## Nom commercial
+- [ ] Pages légales : nom commercial « WB » (comme sur le Kbis). Quand W aura déclaré « FRUWA » comme nom commercial
+      (greffe ou formalites.entreprises.gouv.fr), remplacer WB par FRUWA dans les mentions légales et les CGV.
+
 ## Avant l'App Store
 - [ ] Tester l'appli sur iPhone avec Xcode 26 (étapes dans `app-ios/LISEZMOI.md`).
 - [ ] Contenu définitif : vrais prix, photos, SIRET et coordonnées (mentions légales, CGV),
