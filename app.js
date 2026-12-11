@@ -182,8 +182,8 @@ const sprod=k=>k==null?null:vprod(prod(baseId(k)),String(k).endsWith(PC)?'piece'
 const defMode=p=>{ const m=modesOf(p); return m.includes(p.unit)?p.unit:(m[0]||'kg') };
 const curMode=p=>{ const m=S.mode&&S.mode[p.id]; return modesOf(p).includes(m)?m:defMode(p) };
 const modeName=u=>u==='piece'?'À la pièce':'Au poids';
-const unitPriceTxt=v=>v.est?`≈ ${eur(v.pk)} / pièce (≈ ${v.pw} g)`:`${eur(v.pk)} / ${unitTxt(v)}`;
-const priceTxt=p=>modesOf(p).map(u=>unitPriceTxt(vprod(p,u))).join(' · ')||'Prix à venir';
+const unitPriceTxt=v=>v.est?`${eur(v.pkg)} / kg`:`${eur(v.pk)} / ${unitTxt(v)}`;
+const priceTxt=p=>[...new Set(modesOf(p).map(u=>unitPriceTxt(vprod(p,u))))].join(' · ')||'Prix à venir';
 const EST_NOTE='Pesé à la livraison : vous payez le poids réel.';
 /* Produits à la pièce pesés à la livraison : le total est une estimation tant que le livreur n'a pas pesé */
 const estCart=t=>t.ps.filter(l=>l.p.est).map(l=>l.p.name);
@@ -666,7 +666,7 @@ function prodCard(bp){
       ${modeSwitch(bp,p.unit,'pmode')}
       ${any&&!inCart?`<p class="small muted" style="margin:0">Déjà dans le panier : ${cartTxt(bp)}</p>`:''}
       ${qtyBox(p,g)}
-      <div class="lineprice"><span class="muted">${inCart?'Dans le panier':'Prix'}</span><b class="num">${p.est?'≈ ':''}${eur(linePrice(p,g))}</b></div>${p.est?`<p class="small muted" style="margin:0">${EST_NOTE}</p>`:''}
+      <div class="lineprice"><span class="muted">${inCart?'Dans le panier':'Prix'}</span><b class="num">${p.est?`${eur(p.pkg)} / kg`:eur(linePrice(p,g))}</b></div>${p.est?`<p class="small muted" style="margin:0">${EST_NOTE}</p>`:''}
       ${inCart?`<button class="btn ghost sm" data-act="prem" data-id="${p.id}">Retirer</button>`:`<button class="btn go sm" data-act="padd" data-id="${p.id}">Ajouter</button>`}
     </div>`}
   </article>`;
@@ -926,7 +926,7 @@ V.panier=()=>{
         <div style="min-width:0"><b>${esc(p.name)}</b>${p.out?' <span class="pill off">Épuisé</span>':''}<div class="muted small num">${unitPriceTxt(p)}</div>${p.est?`<div class="small muted">${EST_NOTE}</div>`:''}</div>
         <div class="ctl" style="display:grid;gap:6px;justify-items:end">
           ${qtyBox(p,g,{idp:'c'})}
-          <div style="display:flex;gap:12px;align-items:baseline"><button class="link small" data-act="prem" data-id="${p.id}">Supprimer</button><b class="num">${p.est?'≈ ':''}${eur(c)}</b></div>
+          <div style="display:flex;gap:12px;align-items:baseline"><button class="link small" data-act="prem" data-id="${p.id}">Supprimer</button>${p.est?'<span class="small muted">au poids réel</span>':`<b class="num">${eur(c)}</b>`}</div>
         </div></div>`).join('')}
       ${t.bs.map(({b,q,c})=>`<div class="line"><div class="mini">${crate(b,44)}</div>
         <div style="min-width:0"><b>${bName(b)}</b><div class="muted small num">${eur(b.pc)} · ≈ ${b.kg} kg</div></div>
@@ -1319,10 +1319,10 @@ function adReglages(){
       <label class="choice"><input type="radio" name="feeMode" value="flat" data-act="feeMode" ${s.feeMode==='flat'?'checked':''}><span><b>Tarif unique</b><small>Le même prix partout</small></span></label>
       <label class="choice"><input type="radio" name="feeMode" value="km" data-act="feeMode" ${s.feeMode!=='flat'?'checked':''}><span><b>Au kilomètre</b><small>Base + prix par km</small></span></label>
     </div>
-    <div class="grid4" ${s.feeMode==='flat'?'':'hidden'}>
+    <div class="grid4 fee-flat" ${s.feeMode==='flat'?'':'hidden'}>
       <label class="f" for="st-flat">Tarif unique (€)<input type="text" inputmode="decimal" id="st-flat" name="flatFee" step="0.01" min="0" value="${isSet(s.flatFee)?(s.flatFee/100).toFixed(2):''}" placeholder="ex. 4,90"></label>
     </div>
-    <div class="grid4" ${s.feeMode==='flat'?'hidden':''}>
+    <div class="grid4 fee-km" ${s.feeMode==='flat'?'hidden':''}>
       <label class="f" for="st-base">Prix de base (€)<input type="text" inputmode="decimal" id="st-base" name="baseFee" step="0.01" min="0" value="${(s.baseFee/100).toFixed(2)}"></label>
       <label class="f" for="st-km">Prix par km (€)<input type="text" inputmode="decimal" id="st-km" name="perKm" step="0.01" min="0" value="${(s.perKm/100).toFixed(2)}"></label>
       <label class="f" for="st-max">Frais maximum (€, vide = aucun)<input type="text" inputmode="decimal" id="st-max" name="maxFee" step="0.01" min="0" value="${s.maxFee>0?(s.maxFee/100).toFixed(2):''}" placeholder="aucun"></label>
@@ -1606,7 +1606,7 @@ AV.shop=()=>{ const A=AP(); if(!catActive(A.cat)) A.cat=activeCats()[0]?.id||'';
 AV.cart=()=>{ const t=totals(); if(!t.count) return `<div style="text-align:center;display:grid;gap:12px;padding-top:40px"><h2>Panier vide</h2><p class="muted">Ajoutez des fruits et légumes au poids.</p><button class="ap-btn go" data-act="a-tab" data-id="shop">Voir la boutique</button></div>`;
   const pz=pricing(S.session,t,{promoCode:S.promoApplied});
   return `<h2 style="font-size:1.6rem">${S.editing?'Modifier ma commande':'Mon panier'}</h2>${editBanner(true)}
-  <div>${t.ps.map(({p,g,c})=>`<div class="ap-row" style="cursor:default"><div class="ph">${pic(p,44)}</div><div class="meta"><b>${esc(p.name)}${p.out?' <span class="minus small">Épuisé</span>':''}</b><span class="num">${p.est?'≈ ':''}${eur(c)}</span><small class="num">${unitPriceTxt(p)}${p.est?' · pesé à la livraison':''}</small></div>
+  <div>${t.ps.map(({p,g,c})=>`<div class="ap-row" style="cursor:default"><div class="ph">${pic(p,44)}</div><div class="meta"><b>${esc(p.name)}${p.out?' <span class="minus small">Épuisé</span>':''}</b><span class="num">${p.est?`${eur(p.pkg)} / kg`:eur(c)}</span><small class="num">${p.est?'pesé à la livraison, vous payez le poids réel':unitPriceTxt(p)}</small></div>
     ${qtyBox(p,g,{cls:'ap-step',idp:'a'})}</div>`).join('')}
     ${t.bs.map(({b,q,c})=>`<div class="ap-row" style="cursor:default"><div class="ph">${crate(b,44)}</div><div class="meta"><b>${bName(b)}</b><span class="num">${eur(c)}</span></div><div class="ap-step"><button data-act="bdec" data-id="${b.id}">−</button><output>${q}</output><button data-act="binc" data-id="${b.id}">+</button></div></div>`).join('')}</div>
   ${promoBox('ap-',pz)}
@@ -1715,9 +1715,9 @@ function appSheet(){ const A=AP(), p=sprod(A.sheet); if(!p) return ''; const g=A
   return `<div class="ap-shade" data-act="a-close"></div><div class="ap-sheet ${A.anim?'anim':''}" role="dialog" aria-label="${esc(p.name)}">
     <div class="grab"></div><div class="heroimg" style="--pc:${p.color}">${pic(p,110)}${picTag(p)}</div>
     <div><span class="small" style="color:var(--green);font-weight:700;text-transform:uppercase;letter-spacing:.05em">${esc(catName(p.cat))} · ${esc(p.sub)}</span><h2 style="font-size:1.6rem">${esc(p.name)}</h2></div>
-    <div class="ap-facts">${modesOf(bp).map(u=>{const v=vprod(bp,u);return `<div>${u==='piece'?(v.est?'À la pièce (estimé)':'Prix à la pièce'):'Prix au kilo'}<b class="num">${v.est?`≈ ${eur(v.pk)}`:eur(v.pk)}</b></div>`}).join('')}<div>Origine<b>${p.origin?esc(p.origin):'<i>à renseigner</i>'}</b></div></div>
+    <div class="ap-facts">${modesOf(bp).filter((u,i,ms)=>!(u==='piece'&&vprod(bp,u).est&&ms.includes('kg'))).map(u=>{const v=vprod(bp,u);return `<div>${u==='piece'?(v.est?'À la pièce, pesé':'Prix à la pièce'):'Prix au kilo'}<b class="num">${v.est?`${eur(v.pkg)} / kg`:eur(v.pk)}</b></div>`}).join('')}<div>Origine<b>${p.origin?esc(p.origin):'<i>à renseigner</i>'}</b></div></div>
     ${p.out?`<p class="msg ko">Épuisé pour le moment. Revenez bientôt !</p>`:`${modeSwitch(bp,p.unit,'a-mode')}${qtyBox(p,g,{cls:'ap-bigstep',dec:'a-dec',inc:'a-inc',act:'aqty',idp:'s'})}
-    ${p.est?`<p class="small muted" style="text-align:center;margin:0">${EST_NOTE} Environ ${kg(p.pw*g)}.</p>`:''}<button class="ap-btn go" data-act="a-add">${S.cart.p[p.id]?'Mettre à jour':'Ajouter'} · ${p.est?'≈ ':''}${eur(linePrice(p,g))}</button>`}
+    ${p.est?`<p class="small muted" style="text-align:center;margin:0">${EST_NOTE} Prix : ${eur(p.pkg)} / kg.</p>`:''}<button class="ap-btn go" data-act="a-add">${S.cart.p[p.id]?'Mettre à jour':'Ajouter'}${p.est?'':` · ${eur(linePrice(p,g))}`}</button>`}
     ${S.cart.p[p.id]?'<button class="ap-btn ghost" data-act="a-remove">Retirer du panier</button>':''}
   </div>`}
 function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me() && A.tab!=='pro' && A.tab!=='legal' && A.tab!=='admin'; const n=totals().count;
@@ -1962,7 +1962,7 @@ document.addEventListener('change',async e=>{
     case 'catActive': { const c=S.cats.find(x=>x.id===id); c.active=a.checked; render(true); if(await saveCat(c)) toast(a.checked?`« ${c.name} » visible sur le site et l'application`:`« ${c.name} » masqué`); save(); return }
     case 'catRename': { const c=S.cats.find(x=>x.id===id), v=a.value.trim(); if(!v){ toast('Le nom ne peut pas être vide.'); render(true); return } c.name=v; render(true); if(await saveCat(c)) toast('Catalogue renommé'); save(); return }
     case 'newCat': S.newCat=a.value; return;
-    case 'feeMode': { const fm=a.closest('form'); const g=fm.querySelectorAll('.grid4'); g[1].hidden=a.value!=='flat'; g[2].hidden=a.value==='flat'; return }
+    case 'feeMode': { const fm=a.closest('form'); fm.querySelector('.fee-flat').hidden=a.value!=='flat'; fm.querySelector('.fee-km').hidden=a.value==='flat'; return }
     case 'pickCity': S.city=a.value; break;
     case 'apAddr': S.apAddr=a.value; break;
     case 'pickAddr': { const ad=me().addresses.find(x=>x.id===a.value); if(ad){ S.cp=ad.cp; S.addr=ad.address } break }

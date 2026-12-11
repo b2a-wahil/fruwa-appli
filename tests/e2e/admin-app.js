@@ -12,7 +12,7 @@ const cookie=async p=>{ const c=p.locator("text=J'ai compris").first(); if(await
   await q(`insert into auth.users values ('00000000-0000-0000-0000-0000000000e1','admin@test.fr')`);
   await q(`insert into public.staff values ('00000000-0000-0000-0000-0000000000e1','admin')`);
   await q(`insert into public.shop(id,data) values (1,$1)`,[JSON.stringify({products:[{id:'pomme',name:'Pommes',cat:'fruits',pk:280,pw:180,unit:'kg',visible:true,order:0}],cats:[{id:'fruits',name:'Fruits',order:0,active:true}],
-    settings:{open:true,feeMode:'flat',flatFee:399,capacity:10,cutoff:21,slots:[{from:'18:00',to:'20:00',days:[],cap:null},{from:'20:00',to:'21:00',days:[],cap:null}],
+    settings:{open:true,feeMode:'km',flatFee:null,capacity:10,cutoff:21,slots:[{from:'18:00',to:'20:00',days:[],cap:null},{from:'20:00',to:'21:00',days:[],cap:null}],
       zones:[{name:'Toulon',cps:['83000']},{name:'La Crau',cps:['83260']},{name:'Hyères',cps:['83400']}]}})]);
   const b=await chromium.launch();
   const p=await (await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:OUT?2:1,serviceWorkers:'block',timezoneId:'Europe/Paris'})).newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
@@ -54,11 +54,21 @@ const cookie=async p=>{ const c=p.locator("text=J'ai compris").first(); if(await
   ok(zz[0].km===12.5&&zz[1].fee===450,'km (12,5) et tarif fixe (4,50 €) enregistrés en ligne : '+JSON.stringify(zz.map(z=>[z.name,z.km,z.fee])));
   // tarif unique 3,99 € tapé avec une virgule (clavier français de l'iPhone)
   ok(await p.getAttribute('#apView #st-flat','inputmode')==='decimal'&&await p.getAttribute('#apView #st-flat','type')==='text','case « Tarif unique » : clavier décimal, virgule acceptée');
-  await p.check('#apView [name=feeMode][value=flat]'); await p.waitForTimeout(200);
+  ok(!(await p.isVisible('#apView #st-flat')),'mode « Au kilomètre » au départ : case « Tarif unique » cachée');
+  await p.click('#apView label.choice:has([value=flat])'); await p.waitForTimeout(200);
+  ok(await p.isVisible('#apView #st-flat')&&!(await p.isVisible('#apView #st-base')),'appui sur « Tarif unique » : la case du tarif unique apparaît, les cases au km disparaissent');
+  ok(await p.isVisible('#apView #st-dc1'),'les limites par jour restent affichées');
   await p.fill('#apView #st-flat','3,99'); await p.click('#apView [data-form=settings] [type=submit]'); await p.waitForTimeout(1000);
   const st=(await q(`select data->'settings' s from public.shop`))[0].s;
   ok(st.feeMode==='flat'&&st.flatFee===399,'tarif unique 3,99 € enregistré en ligne ('+st.feeMode+', '+st.flatFee+')');
   ok(await p.evaluate(()=>deliveryFee('Toulon',0,false)===399),'une commune sans tarif propre paie 3,99 €');
+  // produit au kilo acheté à la pièce : prix au kilo seulement, pas de prix « environ »
+  const pt=await p.evaluate(()=>({t:priceTxt(prod('pomme')).replace(/[\u00a0\u202f]/g,' ')}));
+  ok(pt.t==='2,80 € / kg','prix affiché : '+pt.t);
+  await p.evaluate(()=>{ AP().tab='shop'; render(true) }); await p.waitForTimeout(200);
+  const sh=(await p.evaluate(()=>{ const A=AP(); A.sheet='pomme'+PC; A.pick=2; render(true); return document.querySelector('.ap-sheet')?.innerText||'' })).replace(/[\u00a0\u202f]/g,' ');
+  ok(/2,80 € \/ kg/.test(sh)&&!/≈/.test(sh),'fiche produit (à la pièce) : 2,80 € / kg, aucun prix « ≈ » : '+sh.replace(/\s+/g,' '));
+  await p.evaluate(()=>{ AP().sheet=null; AP().tab='admin'; render(true) }); await p.waitForTimeout(200);
   // retour
   await p.click('#apView >> text=‹ Espace pro'); await p.waitForTimeout(300);
   ok(await p.evaluate(()=>AP().tab==='pro'&&location.hash==='#app'),'« ‹ Espace pro » ramène à l\'Espace pro de l\'app');
