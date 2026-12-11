@@ -42,7 +42,7 @@ const DEFAULT_BASKETS = [
 /* Paniers : valeurs d'exemple ci-dessus, remplacées par ce que l'admin enregistre (Admin → Paniers, stocké dans les réglages). */
 let BASKETS = DEFAULT_BASKETS.map(b=>({...b}));
 const cleanBaskets=list=>(Array.isArray(list)?list:[]).filter(x=>x&&DEFAULT_BASKETS.some(d=>d.id===x.id)).map(x=>({id:x.id,pc:Math.max(0,Math.round(+x.pc||0)),kg:Math.max(0,Math.round((+x.kg||0)*10)/10),comp:String(x.comp||'').slice(0,300),visible:x.visible!==false,set:!!x.set}));
-const DEFAULT_SETTINGS = { open:true, minOrder:0, freeFrom:0, cutoff:21, capacity:10, dayCaps:[null,null,null,null,null,null,null], closed:[], slots:[], baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
+const DEFAULT_SETTINGS = { deliveryDiscounts:[], open:true, minOrder:0, freeFrom:0, cutoff:21, capacity:10, dayCaps:[null,null,null,null,null,null,null], closed:[], slots:[], baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
   zones:[{name:'Toulon',cps:['83000','83100','83200']},{name:'La Garde',cps:['83130']},{name:'La Valette-du-Var',cps:['83160']},{name:'La Crau',cps:['83260']},
     {name:'Solliès-Pont',cps:['83210']},{name:'La Farlède',cps:['83210']},{name:'Hyères',cps:['83400']},{name:'La Seyne-sur-Mer',cps:['83500']},
     {name:'Cuers',cps:['83390']},{name:'Le Pradet',cps:['83220']},{name:'Six-Fours-les-Plages',cps:['83140']}] };
@@ -132,7 +132,7 @@ async function saveCat(c){ return writeDoc('categories/'+c.id,{name:c.name,order
 async function saveAllCats(){ let ok=true; for(const c of S.cats) ok=(await saveCat(c))&&ok; return ok }
 async function saveCosts(){ return writeDoc('private/costs',{...S.costs}) }
 async function savePromo(pr){ const {code,...rest}=pr; return writeDoc('promos/'+code,rest) }
-async function saveSettings(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings; return writeDoc('config/settings',{open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}) }
+async function saveSettings(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings; return writeDoc('config/settings',{deliveryDiscounts:cleanDD(S.settings.deliveryDiscounts),open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}) }
 
 /* ================= OUTILS ================= */
 const $=s=>document.querySelector(s);
@@ -328,7 +328,7 @@ const fwFromCents=c=>Math.ceil(Math.max(0,c)/100)*FW.PER_EURO;   // arrondi à l
 const valueOf=n=>Math.floor(n/FW.BLOCK)*FW.BLOCK_VALUE;
 const activeOrders=accId=>S.orders.filter(o=>o.acc===accId&&o.status!=='Annulée'&&o.id!==S.editing);
 function welcomeEligible(a){ return !!a && !!a.referredBy && !a.welcomeUsed && activeOrders(a.id).length===0 }
-function paidProducts(o){ return o.sub-o.welcome-(o.promoDisc||0)-o.fwDisc }
+function paidProducts(o){ return o.sub-o.welcome-(o.promoDisc||0)-o.fwDisc-(o.ddDisc||0) }
 function maxUsable(accId,base){ const eo=editingOrder(), back=eo&&eo.acc===accId?(eo.fwUse||0):0; const blocks=Math.min(Math.floor(Math.max(0,balance(accId)+back)/FW.BLOCK),Math.floor(Math.max(0,base)/FW.BLOCK_VALUE)); return Math.max(0,blocks)*FW.BLOCK }
 
 /* ================= CODES PROMO ================= */
@@ -1009,7 +1009,8 @@ V.confirmation=()=>{
     ${H1(ed?'Commande modifiée':'Merci, c\'est commandé !')}${editBtn(o)}
     <div class="panel">
       <p>Livraison <b>${whenTxt(o)}</b> à ${esc(o.address)}, ${esc(o.city)}.</p>
-      ${o.lines.map(l=>`<div class="sumrow small"><span>${esc(l.label)}</span><span class="num">${eur(l.c)}</span></div>`).join('')}
+      ${o.lines.map(l=>`<div class="sumrow small"><span>${lineTxt(l)}</span><span class="num">${eur(l.c)}</span></div>`).join('')}
+      ${o.ddDisc?`<div class="sumrow disc"><span>${esc(o.dd?.name||'Réduction')} (−${o.dd?.pct} %)</span><span>−${eur(o.ddDisc)}</span></div>`:''}
       ${o.welcome?`<div class="sumrow disc"><span>Bienvenue</span><span>−${eur(o.welcome)}</span></div>`:''}
       ${o.promoDisc?`<div class="sumrow disc"><span>Code ${esc(o.promo)}</span><span>−${eur(o.promoDisc)}</span></div>`:''}
       ${o.fwDisc?`<div class="sumrow disc"><span>Fruwies (${o.fwUse})</span><span>−${eur(o.fwDisc)}</span></div>`:''}
@@ -1079,7 +1080,7 @@ function adCommandes(){
   return `<p class="small muted">Les commandes passées sur le site et dans l'application arrivent ici. Les Fruwies sont crédités quand la commande est « Livrée » et le paiement « Confirmé ». Le client voit le nouveau statut tout de suite.</p>
   ${S.orders.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Source</th><th>Client</th><th>Livraison</th><th>Produits</th><th>Réductions</th><th>Statut</th><th>Paiement</th><th>Fruwies</th><th>Remboursement</th></tr></thead><tbody>
   ${S.orders.slice().reverse().map(o=>{const tx=S.ledger.filter(t=>t.order===o.id&&t.acc===o.acc&&(t.type===T.EARN||t.type===T.REFUND)).reduce((s,t)=>s+t.delta,0), credited=S.ledger.some(t=>t.key==='earn:'+o.id);
-    const red=[o.welcome?`bienvenue −${eur(o.welcome)}`:'',o.promo?`${esc(o.promo)} ${o.promoDisc?'−'+eur(o.promoDisc):'(livraison)'}`:'',o.fwDisc?`Fruwies −${eur(o.fwDisc)}`:''].filter(Boolean).join('<br>')||'—';
+    const red=[o.welcome?`bienvenue −${eur(o.welcome)}`:'',o.promo?`${esc(o.promo)} ${o.promoDisc?'−'+eur(o.promoDisc):'(livraison)'}`:'',o.fwDisc?`Fruwies −${eur(o.fwDisc)}`:'',o.ddDisc?`${esc(o.dd?.name||'Réduction')} −${eur(o.ddDisc)}`:''].filter(Boolean).join('<br>')||'—';
     return `<tr><td>${esc(o.id)}${o.modified?`<br><span class="pill" title="Modifiée par le client le ${esc(fmtDT(o.modified))}">✏️ modifiée</span>`:''}</td><td>${o.source==='app'?'Appli':'Site'}</td><td>${esc(acct(o.acc)?.name)}<br><span class="small">${telLink(o)}</span></td><td>${whenTxt(o)}<br><span class="small muted">${esc(o.city)}</span></td><td class="num">${eur(o.sub)}</td><td class="small">${red}${o.refunded?`<br>remboursé ${eur(o.refunded)}`:''}</td>
     <td><select data-act="status" data-id="${esc(o.id)}" aria-label="Statut ${esc(o.id)}" ${o.status==='Annulée'||o.status==='Livrée'?'disabled':''}>${STATUSES.concat('Annulée').map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>${o.codeOk?`<br><span class="small good" title="${esc(codeOkTxt(o))}">${o.codeOk.by==='admin'?'🔓 débloquée':'✓ code validé'}</span>`:o.status!=='Livrée'&&o.status!=='Annulée'?`<br><button class="btn ghost sm" type="button" data-act="unlock" data-id="${esc(o.id)}" title="Le livreur pourra valider la livraison sans le code du client">🔓 Débloquer sans code</button>`:''}</td>
     <td><select data-act="payment" data-id="${esc(o.id)}" aria-label="Paiement ${esc(o.id)}" ${o.status==='Annulée'||o.payment==='Confirmé'?'disabled':''}><option ${o.payment==='En attente'?'selected':''}>En attente</option><option ${o.payment==='Confirmé'?'selected':''}>Confirmé</option></select> <span class="small muted">${esc(o.pay)}</span></td>
@@ -1330,6 +1331,16 @@ function adReglages(){
     <p class="small muted">${s.feeMode==='flat'?'Le tarif unique s\'applique à toutes les communes, sauf celles qui ont leur propre tarif fixe dans le tableau ci-dessous.':'Formule : prix de base + prix par km × distance routière (aller simple). Une commune avec un tarif fixe ignore la formule.'} ${s.freeFrom>0?`La livraison reste offerte dès ${eur(s.freeFrom)} de produits.`:'Livraison jamais offerte d\'office (sauf code promo).'}</p>
     <div class="err" data-err aria-live="polite"></div>
     <button class="btn green sm" type="submit" style="justify-self:start">Enregistrer les règles et les tarifs</button></form>
+  <div class="panel"><h3>Réductions à la livraison</h3>
+    <p class="small muted">Le livreur peut en appliquer une au moment de la remise (par exemple « Étudiant », sur présentation de la carte). Elle s'applique sur les produits, après les autres réductions. Les montants sont recalculés par le serveur.</p>
+    ${cleanDD(s.deliveryDiscounts).length?`<div style="display:flex;flex-wrap:wrap;gap:8px">${cleanDD(s.deliveryDiscounts).map(x=>`<span class="tag">${esc(x.name)} · −${x.pct} % <button class="link small danger" data-act="ddDel" data-id="${esc(x.id)}" aria-label="Supprimer ${esc(x.name)}">✕</button></span>`).join('')}</div>`:'<p class="small muted">Aucune réduction pour l\'instant.</p>'}
+    <form data-form="addDD" class="row" novalidate style="flex-wrap:wrap;gap:10px;align-items:end">
+      <label class="f" for="dd-name">Nom<input type="text" id="dd-name" name="name" maxlength="40" placeholder="ex. Étudiant"></label>
+      <label class="f" for="dd-pct">Réduction (%)<input type="number" id="dd-pct" name="pct" min="1" max="100" step="1" style="width:110px"></label>
+      <button class="btn ghost sm" type="submit">Ajouter</button>
+      <div class="err" data-err aria-live="polite" style="flex-basis:100%"></div>
+    </form>
+  </div>
   <div class="panel"><h3>Créneaux de livraison</h3>
     <p class="small muted">Le client choisit un créneau après le jour. Sans créneau, il choisit seulement le jour. « Max » = nombre de commandes au plus dans ce créneau (vide = pas de limite propre, seule la limite du jour compte).</p>
     ${cleanSlots(s.slots).length?`<div class="tablewrap" style="border:0"><table><thead><tr><th>Horaire</th><th>Jours</th><th>Max</th><th></th></tr></thead><tbody>${cleanSlots(s.slots).map(x=>`<tr><td><b>${esc(slotTxt(slotKey(x)))}</b></td><td>${x.days.length?[...x.days].sort((p,q)=>(p+6)%7-(q+6)%7).map(n=>WD[(n+6)%7]).join(', '):'Tous les jours'}</td><td class="num">${x.cap??'—'}</td><td><button class="link small danger" data-act="slotDel" data-id="${esc(slotKey(x))}">Retirer</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="small muted">Aucun créneau : le client choisit seulement le jour.</p>'}
@@ -1407,6 +1418,41 @@ async function unlockDelivery(o){
     try{ const {data,error}=await CL.sb.rpc('unlock_delivery',{oid:o.rid}); if(error) throw error; o.codeOk=data.codeOk; if(data.log) (o.log||(o.log=[])).push(data.log); return {ok:true} }
     catch(e){ return {ok:false,err:cloudErr(e)} } }
   o.codeOk={by:'admin',name:'Administration',at:new Date().toISOString()}; logOrder(o,'Commande débloquée par l\'administrateur (sans code)'); return {ok:true} }
+/* À la livraison : retirer un produit (abîmé, manquant, refusé), réduction créée par l'administrateur (étudiant…) */
+const cleanDD=a=>(Array.isArray(a)?a:[]).filter(x=>x&&x.id&&x.name&&+x.pct>=1&&+x.pct<=100).map(x=>({id:String(x.id),name:String(x.name).slice(0,40),pct:Math.round(+x.pct)}));
+const RM_WHY=['Abîmé','Manquant','Refusé par le client'];
+const lineTxt=l=>esc(l.label)+(l.rm?` <span class="minus small">· retiré (${esc(l.rm)})</span>`:'');
+function recalcLocal(o){ const b=o.base0||(o.base0={welcome:o.welcome||0,promoDisc:o.promoDisc||0,fwDisc:o.fwDisc||0});
+  const n=(o.items||[]).length; o.sub=(o.items||[]).reduce((t,it)=>t+(it.c||0),0)+(o.lines||[]).slice(n).reduce((t,l)=>t+(l.c||0),0);
+  o.welcome=Math.min(b.welcome,o.sub);
+  o.promoDisc=Math.max(0,Math.min(o.promoPct?Math.round(o.sub*o.promoPct/100):b.promoDisc,o.sub-o.welcome));
+  o.fwDisc=Math.max(0,Math.min(b.fwDisc,o.sub-o.welcome-o.promoDisc));
+  if(o.dd) o.ddDisc=Math.round(Math.max(0,o.sub-o.welcome-o.promoDisc-o.fwDisc)*o.dd.pct/100); else delete o.ddDisc }
+function mergeServer(o,d){ const keep={rid:o.rid,id:o.id,acc:o.acc,status:o.status,review:o.review}; Object.keys(o).forEach(k=>delete o[k]); Object.assign(o,d,keep); if(keep.review===undefined) delete o.review;
+  if(typeof CL!=='undefined'&&o.rid) CL.sent[o.rid]=JSON.stringify(o) }
+const deliveryEditable=o=>o&&o.status!=='Livrée'&&o.status!=='Annulée'&&o.payment!=='Confirmé';
+async function removeItem(o,i,why){
+  if(!deliveryEditable(o)) return {ok:false,err:'Commande déjà encaissée ou terminée.'};
+  const it=o.items?.[i]; if(!it) return {ok:false,err:'Produit introuvable.'};
+  if(typeof CL!=='undefined'&&CL.on&&o.rid){ try{ const {data,error}=await CL.sb.rpc('remove_item',{oid:o.rid,i,why:why||''}); if(error&&(error.code==='PGRST202'||/could not find the function/i.test(error.message||''))) return {ok:false,err:'Fonction pas encore activée : l\'administrateur doit lancer le fichier 18 dans Supabase.'}; if(error) throw error; mergeServer(o,data); return {ok:true} }catch(e){ return {ok:false,err:cloudErr(e)} } }
+  const l=o.lines[i]||(o.lines[i]={label:it.name,c:it.c});
+  if(why){ if(it.rm) return {ok:true}; it.c0=it.c; it.c=0; it.rm=why; l.c0=l.c; l.c=0; l.rm=why; logOrder(o,`Produit retiré : ${it.name} (${why})`) }
+  else { if(!it.rm) return {ok:true}; it.c=it.c0; delete it.c0; delete it.rm; l.c=l.c0; delete l.c0; delete l.rm; logOrder(o,`Produit remis : ${it.name}`) }
+  recalcLocal(o); return {ok:true} }
+async function applyDD(o,did){
+  if(!deliveryEditable(o)) return {ok:false,err:'Commande déjà encaissée ou terminée.'};
+  const x=cleanDD(S.settings.deliveryDiscounts).find(d=>d.id===did); if(did&&!x) return {ok:false,err:'Cette réduction n\'existe plus.'};
+  if(typeof CL!=='undefined'&&CL.on&&o.rid){ try{ const {data,error}=await CL.sb.rpc('apply_delivery_discount',{oid:o.rid,did:did||''}); if(error&&(error.code==='PGRST202'||/could not find the function/i.test(error.message||''))) return {ok:false,err:'Fonction pas encore activée : l\'administrateur doit lancer le fichier 18 dans Supabase.'}; if(error) throw error; mergeServer(o,data); return {ok:true} }catch(e){ return {ok:false,err:cloudErr(e)} } }
+  if(x){ o.dd={id:x.id,name:x.name,pct:x.pct}; logOrder(o,`Réduction à la livraison : ${x.name} (−${x.pct} %)`) } else if(o.dd){ logOrder(o,`Réduction à la livraison retirée : ${o.dd.name}`); delete o.dd }
+  recalcLocal(o); return {ok:true} }
+function deliveryAdjustHTML(o){ if(!deliveryEditable(o)) return '';
+  const dds=cleanDD(S.settings.deliveryDiscounts);
+  return `<div style="display:grid;gap:10px"><b>Produits de la commande</b>
+    ${(o.items||[]).map((it,i)=>{ const l=o.lines?.[i]||{label:it.name,c:it.c}; return `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;${it.rm?'opacity:.75':''}"><span>${it.rm?`<s>${esc(l.label)}</s> <span class="minus small">retiré (${esc(it.rm)})</span>`:esc(l.label)}</span>
+      ${it.rm?`<button class="btn ghost sm" type="button" data-act="itemBack" data-id="${i}">Remettre</button>`:`<span class="row" style="gap:6px"><span class="num small">${eur(it.c)}</span><select id="rmw-${i}" aria-label="Raison du retrait de ${esc(it.name)}">${RM_WHY.map(w=>`<option>${esc(w)}</option>`).join('')}</select><button class="btn ghost sm" type="button" data-act="itemRm" data-id="${i}">Retirer</button></span>`}</div>` }).join('')}
+    <p class="small muted">Un produit retiré n'est pas payé par le client.</p>
+    ${dds.length?`<label class="f" for="pro-dd">Réduction à la livraison<span class="row" style="gap:8px"><select id="pro-dd" aria-label="Réduction à la livraison"><option value="">Aucune</option>${dds.map(d=>`<option value="${esc(d.id)}" ${o.dd?.id===d.id?'selected':''}>${esc(d.name)} (−${d.pct} %)</option>`).join('')}</select><button class="btn ghost sm" type="button" data-act="ddApply">Appliquer</button></span></label>
+    ${o.ddDisc?`<p class="small"><b class="good">${esc(o.dd.name)} : −${eur(o.ddDisc)}</b></p>`:''}`:''}</div>` }
 function logOrder(o,text){ (o.log||(o.log=[])).push({at:new Date().toISOString(),by:staffMe()?.name||'Administration',text}) }
 function amountDue(o){ const prodDue=paidProducts(o)-o.refunded, free=freeBy(o.sub)||o.freeShip, fee=free?0:(o.fee??null); return {prod:prodDue,fee,total:prodDue+(fee||0)} }
 function ticketHTML(o){
@@ -1415,9 +1461,9 @@ function ticketHTML(o){
   return `<div class="ticket" aria-label="Ticket de la commande ${esc(o.id)}">
     <div class="tk-head"><b>FRUWA</b><span>Ticket ${esc(o.id)}</span></div>
     <div class="tk-sec"><b>${esc(c?.name||'Client')}</b><span>${esc(o.address)}, ${esc(o.cp||'')} ${esc(o.city)}</span><span>Tél. ${telLink(o)}</span><span>Livraison ${whenTxt(o)}</span>${o.notes?`<span><b>À savoir : ${esc(o.notes)}</b></span>`:''}${o.repl?`<span>Si un produit manque : ${esc(o.repl)}</span>`:''}</div>
-    <div class="tk-sec">${o.lines.map(l=>row(esc(l.label),eur(l.c))).join('')}</div>
+    <div class="tk-sec">${o.lines.map(l=>row(lineTxt(l),eur(l.c))).join('')}</div>
     <div class="tk-sec">${row('Sous-total produits',eur(o.sub))}
-      ${o.welcome?row('Bienvenue','−'+eur(o.welcome),'disc'):''}${o.promoDisc?row('Code '+esc(o.promo),'−'+eur(o.promoDisc),'disc'):''}${o.fwDisc?row(`Fruwies (${o.fwUse})`,'−'+eur(o.fwDisc),'disc'):''}${o.refunded?row('Remboursé','−'+eur(o.refunded),'disc'):''}
+      ${o.welcome?row('Bienvenue','−'+eur(o.welcome),'disc'):''}${o.promoDisc?row('Code '+esc(o.promo),'−'+eur(o.promoDisc),'disc'):''}${o.fwDisc?row(`Fruwies (${o.fwUse})`,'−'+eur(o.fwDisc),'disc'):''}${o.ddDisc?row(`${esc(o.dd?.name||'Réduction')} (−${o.dd?.pct} %)`,'−'+eur(o.ddDisc),'disc'):''}${o.refunded?row('Remboursé','−'+eur(o.refunded),'disc'):''}
       ${row('Livraison',d.fee==null?'à confirmer':d.fee?eur(d.fee):'offerte')}</div>
     <div class="tk-total"><span>${done?'Encaissé':'À encaisser'}</span><b>${done&&o.collected?eur(o.collected.amount):d.fee==null?eur(d.prod)+' + livraison':eur(d.total)}</b></div>
     <div class="tk-sec small"><span>Paiement : ${esc(o.pay)}${done?' · <b class="good">réglé</b>':' · en attente'}</span><span>Statut : <b>${esc(o.status)}</b></span>
@@ -1435,7 +1481,8 @@ function proActions(o){
   ${o.status==='En livraison'?`<button class="btn ghost" data-act="proArrive">📍 Prévenir le client : « J'arrive dans quelques minutes »</button>${S.arrived?.[o.id]?`<p class="small muted">Client prévenu à ${new Date(S.arrived[o.id]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.</p>`:''}`:''}
   <form class="panel" data-form="collect" novalidate style="border-color:var(--green)">
     <h3>Livraison et encaissement</h3>
-    ${(o.items||[]).some(it=>it.est)?`<div style="display:grid;gap:10px"><b>Pesée des produits à la pièce</b>${o.items.map((it,i)=>it.est?`<label class="f" for="wr-${i}">${esc(it.name)} · ${it.q} pièce${it.q>1?'s':''} (≈ ${kg(it.pw*it.q)} prévus, ${eur(it.pkg)}/kg) : poids réel en grammes<input type="number" id="wr-${i}" name="wr-${i}" min="1" step="1" inputmode="numeric" value="${it.wr||''}" placeholder="ex. ${it.pw*it.q}"></label>`:'').join('')}<button class="btn ghost sm" type="button" data-act="proWeigh" style="justify-self:start">Calculer le prix réel</button></div>`:''}
+    ${deliveryAdjustHTML(o)}
+    ${(o.items||[]).some(it=>it.est&&!it.rm)?`<div style="display:grid;gap:10px"><b>Pesée des produits à la pièce</b>${o.items.map((it,i)=>it.est&&!it.rm?`<label class="f" for="wr-${i}">${esc(it.name)} · ${it.q} pièce${it.q>1?'s':''} (≈ ${kg(it.pw*it.q)} prévus, ${eur(it.pkg)}/kg) : poids réel en grammes<input type="number" id="wr-${i}" name="wr-${i}" min="1" step="1" inputmode="numeric" value="${it.wr||''}" placeholder="ex. ${it.pw*it.q}"></label>`:'').join('')}<button class="btn ghost sm" type="button" data-act="proWeigh" style="justify-self:start">Calculer le prix réel</button></div>`:''}
     ${d.fee==null?`<label class="f" for="pro-fee">Frais de livraison (€)<input type="number" id="pro-fee" name="fee" step="0.01" min="0" inputmode="decimal"></label><p class="small muted">Sur le vrai site, ils seront calculés automatiquement selon la distance.</p>`:''}
     <div class="choices" role="radiogroup" aria-label="Moyen de paiement">
       <label class="choice"><input type="radio" name="method" value="Espèces" ${o.pay==='Espèces'?'checked':''}><span><b>Espèces</b></span></label>
@@ -1804,6 +1851,10 @@ document.addEventListener('click',async e=>{
       if(typeof CL!=='undefined'&&CL.on&&CL.role!=='admin'){ const r=await cloudPromoCheck(v); if(!r.ok){ S.promoApplied=''; toast(r.err); render(true); return } }
       S.promoApplied=v; const pz=pricing(S.session,totals(),{promoCode:v}); if(pz.promo) toast(`Code ${v} appliqué`); break }
     case 'promoRemove': S.promoApplied=''; S.promoInput=''; break;
+    case 'itemRm': case 'itemBack': { const po=S.orders.find(x=>x.id===S.proOrder); const i=+id; const why=a.dataset.act==='itemRm'?($('#rmw-'+i)?.value||RM_WHY[0]):'';
+      const r=await removeItem(po,i,why); if(!r.ok){ toast(r.err); return } toast(why?`${po.items[i].name} retiré : ${eur(amountDue(po).prod)} de produits à encaisser`:`${po.items[i].name} remis`); save(); render(true); return }
+    case 'ddApply': { const po=S.orders.find(x=>x.id===S.proOrder); const r=await applyDD(po,$('#pro-dd')?.value||''); if(!r.ok){ toast(r.err); return } toast(po.dd?`${po.dd.name} appliquée : −${eur(po.ddDisc||0)}`:'Réduction retirée'); save(); render(true); return }
+    case 'ddDel': { S.settings.deliveryDiscounts=cleanDD(S.settings.deliveryDiscounts).filter(x=>x.id!==id); render(true); if(await saveSettings()) toast('Réduction supprimée'); save(); return }
     case 'unlock': { const uo=S.orders.find(x=>x.id===id); const r=await unlockDelivery(uo); if(!r.ok){ toast(r.err); return } toast(`Commande ${id} débloquée : le livreur peut valider la livraison sans code`); save(); render(true); return }
     case 'refund': { const v=Math.round(parseFloat(($('#rf-'+id).value||'').replace(',','.'))*100); if(!result(refundOrder(o,v),'Remboursement enregistré')) return; break }
     case 'adminAcc': S.adminAcc=id; break;
@@ -2017,6 +2068,10 @@ document.addEventListener('submit',async e=>{
     if(c!==''&&!(+c>=1&&Number.isInteger(+c))) return fail('Le maximum doit être un nombre entier (1 ou plus), ou vide.');
     const cur=cleanSlots(S.settings.slots); if(cur.some(x=>slotKey(x)===from+'-'+to)) return fail('Ce créneau existe déjà : retirez-le pour le modifier.');
     S.settings.slots=cleanSlots([...cur,{from,to,days,cap:c===''?null:+c}]); applySettings(); render(true); if(await saveSettings()) toast(`Créneau ${slotTxt(from+'-'+to)} ajouté`); save(); return }
+  if(form==='addDD'){ const name=F('name'), pct=Math.round(+F('pct'));
+    if(!name) return fail('Indiquez le nom de la réduction.'); if(!(pct>=1&&pct<=100)) return fail('Le pourcentage doit être entre 1 et 100.');
+    const cur=cleanDD(S.settings.deliveryDiscounts); if(cur.some(x=>x.name.toLowerCase()===name.toLowerCase())) return fail('Cette réduction existe déjà.');
+    S.settings.deliveryDiscounts=[...cur,{id:'dd'+Date.now().toString(36),name,pct}]; render(true); if(await saveSettings()) toast(`Réduction « ${name} » (−${pct} %) ajoutée`); save(); return }
   if(form==='addZone'){ const name=F('name'), cps=F('cps').split(/[,\s]+/).filter(Boolean);
     if(!name||!cps.length||cps.some(c=>!/^\d{5}$/.test(c))) return fail('Indiquez une commune et des codes postaux à 5 chiffres.');
     S.settings.zones.push({name,cps}); applySettings(); render(true); if(await saveSettings()) toast(`${name} ajoutée aux zones`); save(); return }
@@ -2061,7 +2116,7 @@ var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:n
    modifiée seulement par l'administrateur. Les prix d'achat sont à part (table shop_private, admin seulement). */
 function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings;
   return {products:S.products.map(p=>({...cleanProduct(p),id:p.id})),cats:S.cats.map(c=>({id:c.id,name:c.name,order:c.order??0,active:c.active!==false})),
-    promos:S.promos.map(x=>({...x})),settings:{open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}} }
+    promos:S.promos.map(x=>({...x})),settings:{deliveryDiscounts:cleanDD(S.settings.deliveryDiscounts),open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}} }
 function applyShop(d){
   if(Array.isArray(d.products)&&d.products.length) S.products=d.products.map(x=>({...x})).sort((a,b)=>(a.order??999)-(b.order??999));
   if(Array.isArray(d.cats)&&d.cats.length) S.cats=d.cats.map(x=>({...x}));

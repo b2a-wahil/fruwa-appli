@@ -21,6 +21,8 @@ Liste gardée dans le dépôt pour ne rien oublier d'une session à l'autre.
 - [ ] Coller et lancer `supabase/16-code-livraison.sql` (code de livraison), puis `supabase/17-tranches-50g.sql` (tranches de 50 g),
       dans SQL Editor, dans cet ordre. Puis redéployer Notify (notification « Code validé » pour l'administrateur).
       **Sans le fichier 17, les commandes de 50 g, 150 g… sont refusées par le serveur.**
+- [ ] Lancer `supabase/18-livraison-retrait-reduction.sql` (livreur : retirer un produit, réduction à la livraison).
+      Puis créer les réductions dans Admin › Réglages › Réductions à la livraison (ex. Étudiant, % choisi par W).
 - [ ] Vérifier que le fichier 15 est actif : `select exists (select 1 from pg_proc where proname = 'modify_order');` → true.
 
 ## Nom commercial
