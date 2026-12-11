@@ -1026,7 +1026,7 @@ V.confirmation=()=>{
 const TODO=t=>`<span class="todo">[${t} : à compléter]</span>`;
 const legalHead=t=>`<span class="tag or">Modèle à compléter</span>${H1(t)}<p class="msg info">Les passages en orange sont à remplir avec vos vraies informations. Faites relire ces pages par un professionnel (juriste, expert-comptable ou CCI) avant la mise en ligne.</p>`;
 V.mentions=()=>`<div class="block legal">${legalHead('Mentions légales')}
-  <h2>Éditeur du site</h2><p>${TODO('Nom et prénom de l\'entrepreneur')}, entrepreneur individuel (micro-entreprise), exerçant sous le nom commercial FRUWA.<br>Adresse : ${TODO('adresse')}<br>SIRET : ${TODO('numéro SIRET')}<br>TVA non applicable, art. 293 B du CGI<br>E-mail : <a href="mailto:fruwa@outlook.fr">fruwa@outlook.fr</a> · Téléphone : <a href="tel:+33749810893">07 49 81 08 93</a></p>
+  <h2>Éditeur du site</h2><p>${TODO('Nom et prénom de l\'entrepreneur')}, entrepreneur individuel (micro-entreprise), exerçant sous le nom commercial FRUWA.<br>Adresse : ${TODO('adresse')}<br>SIRET : 999 410 582 00012<br>TVA non applicable, art. 293 B du CGI<br>E-mail : <a href="mailto:fruwa@outlook.fr">fruwa@outlook.fr</a> · Téléphone : <a href="tel:+33749810893">07 49 81 08 93</a></p>
   <h2>Directeur de la publication</h2><p>${TODO('Nom et prénom')}</p>
   <h2>Hébergement</h2><p>Site : GitHub Pages, GitHub, Inc. (États-Unis). Données et comptes : Supabase. ${TODO('Adresse et téléphone des hébergeurs')}</p>
   <h2>Propriété</h2><p>Les textes, logos, personnages et visuels FRUWA ne peuvent pas être réutilisés sans autorisation.</p></div>`;
