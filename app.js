@@ -1343,7 +1343,7 @@ function adReglages(){
   </div>
   <div class="panel"><h3>Créneaux de livraison</h3>
     <p class="small muted">Le client choisit un créneau après le jour. Sans créneau, il choisit seulement le jour. « Max » = nombre de commandes au plus dans ce créneau (vide = pas de limite propre, seule la limite du jour compte).</p>
-    ${cleanSlots(s.slots).length?`<div class="tablewrap" style="border:0"><table><thead><tr><th>Horaire</th><th>Jours</th><th>Max</th><th></th></tr></thead><tbody>${cleanSlots(s.slots).map(x=>`<tr><td><b>${esc(slotTxt(slotKey(x)))}</b></td><td>${x.days.length?[...x.days].sort((p,q)=>(p+6)%7-(q+6)%7).map(n=>WD[(n+6)%7]).join(', '):'Tous les jours'}</td><td class="num">${x.cap??'—'}</td><td><button class="link small danger" data-act="slotDel" data-id="${esc(slotKey(x))}">Retirer</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="small muted">Aucun créneau : le client choisit seulement le jour.</p>'}
+    ${cleanSlots(s.slots).length?`<div class="tablewrap" style="border:0"><table><thead><tr><th>Horaire</th><th>Jours</th><th>Max</th></tr></thead><tbody>${cleanSlots(s.slots).map(x=>`<tr><td><b>${esc(slotTxt(slotKey(x)))}</b><br><button class="btn ghost sm danger" data-act="slotDel" data-id="${esc(slotKey(x))}" style="margin-top:6px">${S.confirmDel==='slot:'+slotKey(x)?'Confirmer la suppression':'🗑 Supprimer'}</button></td><td>${x.days.length?[...x.days].sort((p,q)=>(p+6)%7-(q+6)%7).map(n=>WD[(n+6)%7]).join(', '):'Tous les jours'}</td><td class="num">${x.cap??'—'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small muted">Aucun créneau : le client choisit seulement le jour.</p>'}
     <form data-form="addSlot" novalidate style="display:grid;gap:10px">
       <div class="row" style="flex-wrap:wrap;gap:10px">
         <label class="f" for="sl-from">De<input type="time" id="sl-from" name="from" step="900"></label>
@@ -1361,12 +1361,11 @@ function adReglages(){
     ${(s.closed||[]).filter(k=>k>=iso(new Date())).length?`<div style="display:flex;flex-wrap:wrap;gap:8px">${(s.closed||[]).filter(k=>k>=iso(new Date())).map(k=>`<span class="tag">${cap(fmtDate(fromIso(k)))} <button class="link small danger" data-act="closedDel" data-id="${esc(k)}" aria-label="Rouvrir le ${esc(fmtDate(fromIso(k)))}">✕</button></span>`).join('')}</div>`:'<p class="small muted">Aucun jour fermé.</p>'}
   </div>
   <div class="panel"><h3>Zones de livraison</h3>
-    <div class="tablewrap" style="border:0"><table><thead><tr><th>Commune</th><th>Codes postaux</th><th>${s.feeMode==='flat'?'Distance (non utilisée)':`Distance depuis ${esc(s.origin)} (km)`}</th><th>Tarif fixe (€)</th><th>Frais appliqués</th><th></th></tr></thead><tbody>
-    ${s.zones.map((z,i)=>{const f=deliveryFee(z.name,0,false);return `<tr><td>${esc(z.name)}</td><td>${esc(z.cps.join(', '))}</td>
+    <div class="tablewrap" style="border:0"><table><thead><tr><th>Commune</th><th>Codes postaux</th><th>${s.feeMode==='flat'?'Distance (non utilisée)':`Distance depuis ${esc(s.origin)} (km)`}</th><th>Tarif fixe (€)</th><th>Frais appliqués</th></tr></thead><tbody>
+    ${s.zones.map((z,i)=>{const f=deliveryFee(z.name,0,false);return `<tr><td><b>${esc(z.name)}</b><br><button class="btn ghost sm danger" data-act="zoneDel" data-id="${esc(z.name)}" style="margin-top:6px">${S.confirmDel==='zone:'+z.name?'Confirmer la suppression':'🗑 Supprimer'}</button></td><td>${esc(z.cps.join(', '))}</td>
       <td><input type="number" step="0.1" min="0" id="zk-${i}" data-act="zoneKm" data-id="${i}" value="${isSet(z.km)?z.km:''}" placeholder="à renseigner" style="width:110px" aria-label="Distance ${esc(z.name)}"></td>
       <td><input type="number" step="0.01" min="0" id="zf-${i}" data-act="zoneFee" data-id="${i}" value="${isSet(z.fee)?(z.fee/100).toFixed(2):''}" placeholder="auto" style="width:100px" aria-label="Tarif fixe ${esc(z.name)}"></td>
-      <td class="num">${f==null?'<span class="muted">à confirmer</span>':`<b>${eur(f)}</b>${isSet(z.fee)?' <span class="small muted">fixe</span>':''}`}</td>
-      <td><button class="link small danger" data-act="zoneDel" data-id="${i}">Retirer</button></td></tr>`}).join('')}</tbody></table></div>
+      <td class="num">${f==null?'<span class="muted">à confirmer</span>':`<b>${eur(f)}</b>${isSet(z.fee)?' <span class="small muted">fixe</span>':''}`}</td></tr>`}).join('')}</tbody></table></div>
     <form data-form="addZone" class="grid3" novalidate>
       <label class="f" for="zn-name">Commune<input type="text" id="zn-name" name="name"></label>
       <label class="f" for="zn-cps">Codes postaux (séparés par des virgules)<input type="text" id="zn-cps" name="cps" inputmode="numeric"></label>
@@ -1689,6 +1688,11 @@ const LEGAL={mentions:'Mentions légales',cgv:'Conditions de vente',confidential
 AV.legal=()=>{ const A=AP(), k=LEGAL[A.legal]?A.legal:'cgv', back=me()?'account':'home';
   const html=V[k]().replace(/<a href="#(mentions|cgv|confidentialite)"([^>]*)>/g,(m,id)=>`<a href="#app" data-act="a-legal" data-id="${id}">`);
   return `<button class="ap-btn ghost" data-act="a-tab" data-id="${back}" style="justify-self:start;width:auto;padding:8px 16px">‹ Retour</button><div class="ap-legal">${html}</div>` };
+/* Administration complète, affichée dans l'application (sans passer sur le site) */
+AV.admin=()=>{ if(!isStaffAdmin()){ AP().tab='pro'; return AV.pro() }
+  const html=V.admin().replace(/<a href="#(mentions|cgv|confidentialite)"([^>]*)>/g,(m,id)=>`<a href="#app" data-act="a-legal" data-id="${id}">`)
+    .replace(/<a href="#(pro|admin)"([^>]*)>/g,(m,id,rest)=>`<a href="#app" data-act="a-tab" data-id="${id}"${rest}>`);
+  return `<button class="ap-btn ghost" data-act="a-tab" data-id="pro" style="justify-self:start;align-self:flex-start;width:auto;padding:8px 16px">‹ Espace pro</button><div class="ap-admin">${html}</div>` };
 AV.pro=()=>{ const m=staffMe();
   if(!m) return `<button class="link small" data-act="a-tab" data-id="account" style="align-self:flex-start">‹ Retour</button>
     <h2 style="font-size:1.6rem">Espace pro</h2><p class="small muted">Réservé à l'équipe FRUWA : livreurs et administration.</p>
@@ -1701,7 +1705,7 @@ AV.pro=()=>{ const m=staffMe();
   const o=S.orders.find(x=>x.id===S.proOrder), today=iso(new Date());
   const tour=S.orders.filter(x=>x.status!=='Annulée'&&x.date>=today&&!(x.status==='Livrée'&&x.payment==='Confirmé')).sort((a,b)=>a.date.localeCompare(b.date)||a.city.localeCompare(b.city));
   return `<div class="ap-top"><div><span class="tag ${m.role==='admin'?'or':''}">${m.role==='admin'?'Administrateur':'Livreur'}</span><h2 style="font-size:1.4rem;margin-top:6px">Bonjour ${esc(m.name.split(' ')[0])}</h2></div><button class="link small" data-act="staffLogout">Déconnexion</button></div>
-    ${m.role==='admin'?`<a class="ap-btn ghost" href="#admin" style="text-align:center;text-decoration:none">Gestion complète (administration)</a>`:''}
+    ${m.role==='admin'?`<button class="ap-btn ghost" data-act="a-tab" data-id="admin">Gestion complète (administration)</button>`:''}
     <form data-form="findOrder" novalidate style="display:grid;gap:6px"><div class="row"><input type="text" id="ap-pro-num" name="num" placeholder="N° de commande" autocomplete="off" aria-label="Numéro de commande"><button class="btn green sm" type="submit">OK</button></div><div class="err" data-err aria-live="polite"></div></form>
     ${o?`${ticketHTML(o)}${proActions(o)}<button class="link small" data-act="proClose" style="align-self:flex-start">Fermer ce ticket</button>`:''}
     <div class="ap-sec"><h3>Livraisons à faire</h3></div>
@@ -1716,7 +1720,7 @@ function appSheet(){ const A=AP(), p=sprod(A.sheet); if(!p) return ''; const g=A
     ${p.est?`<p class="small muted" style="text-align:center;margin:0">${EST_NOTE} Environ ${kg(p.pw*g)}.</p>`:''}<button class="ap-btn go" data-act="a-add">${S.cart.p[p.id]?'Mettre à jour':'Ajouter'} · ${p.est?'≈ ':''}${eur(linePrice(p,g))}</button>`}
     ${S.cart.p[p.id]?'<button class="ap-btn ghost" data-act="a-remove">Retirer du panier</button>':''}
   </div>`}
-function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me() && A.tab!=='pro' && A.tab!=='legal'; const n=totals().count;
+function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me() && A.tab!=='pro' && A.tab!=='legal' && A.tab!=='admin'; const n=totals().count;
   const tabs=[['home','Accueil','home'],['shop','Boutique','shop'],['cart','Panier','cart'],['fruwies','Fruwies','fruwies'],['orders','Commandes','orders'],['account','Compte','account']];
   const html=`<div class="stage"><div class="intro">
       <span class="tag or" style="justify-self:start">Aperçu de l'application</span>
@@ -1728,7 +1732,7 @@ function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me()
     <div class="phone"><div class="screen">
       <div class="ap-status"><span>9:41</span><div class="island"></div><span class="ic"><i style="width:16px;height:9px"></i><i style="width:22px;height:11px;border-radius:3px"></i></span></div>
       <div class="demo-note">Version d’essai · prix d’exemple · commandes envoyées à FRUWA</div><div class="ap-view" id="apView">${gate?AV.gate():AV[A.tab]()}</div>
-      <nav ${gate?'hidden':''} class="ap-tabbar" aria-label="Navigation de l'application">${tabs.map(([k,l,i])=>`<button data-act="a-tab" data-id="${k}" ${A.tab===k||(k==='cart'&&A.tab==='checkout')||(k==='account'&&(A.tab==='pro'||A.tab==='legal'))?'aria-current="page"':''}>${aicon(i)}${l}${k==='cart'&&n?`<span class="ap-badge">${n}</span>`:''}</button>`).join('')}</nav>
+      <nav ${gate?'hidden':''} class="ap-tabbar" aria-label="Navigation de l'application">${tabs.map(([k,l,i])=>`<button data-act="a-tab" data-id="${k}" ${A.tab===k||(k==='cart'&&A.tab==='checkout')||(k==='account'&&(A.tab==='pro'||A.tab==='legal'||A.tab==='admin'))?'aria-current="page"':''}>${aicon(i)}${l}${k==='cart'&&n?`<span class="ap-badge">${n}</span>`:''}</button>`).join('')}</nav>
       ${appSheet()}
       ${A.push&&Date.now()-(A.pushAt||0)<3500?`<div class="ap-push ${A.pushAnim?'anim':''}" role="status" data-act="a-push-close" style="cursor:pointer"><span class="ico">FRU</span><span><b>FRUWA</b><br>${esc(A.push)}</span></div>`:''}
     </div></div></div>`;
@@ -1828,7 +1832,7 @@ document.addEventListener('click',async e=>{
     case 'closedAdd': { const v=$('#st-closed')?.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v||'')){ toast('Choisissez une date.'); return }
       S.settings.closed=cleanClosed([...(S.settings.closed||[]).filter(k=>k>=iso(new Date())),v]); applySettings(); const n=dayCount(v);
       if(await saveSettings()) toast(`${cap(fmtDate(fromIso(v)))} : pas de livraison${n?` (attention : ${n} commande${n>1?'s':''} déjà prévue${n>1?'s':''} ce jour-là)`:''}`); break }
-    case 'slotDel': S.settings.slots=cleanSlots(S.settings.slots).filter(x=>slotKey(x)!==id); applySettings(); if(await saveSettings()) toast('Créneau retiré'); break;
+    case 'slotDel': if(S.confirmDel!=='slot:'+id){ S.confirmDel='slot:'+id; break } S.confirmDel=null; S.settings.slots=cleanSlots(S.settings.slots).filter(x=>slotKey(x)!==id); applySettings(); render(true); if(await saveSettings()) toast('Créneau supprimé'); save(); return;
     case 'closedDel': S.settings.closed=(S.settings.closed||[]).filter(k=>k!==id); applySettings(); if(await saveSettings()) toast('Jour rouvert'); break;
     case 'reorder': { const r=reorder(o); if(!r.ok){ toast(r.err); return } toast(r.n?`${r.n} produit${r.n>1?'s':''} ajouté${r.n>1?'s':''} au panier${r.skip.length?` · indisponible : ${r.skip.join(', ')}`:''}`:`Ces produits ne sont plus disponibles : ${r.skip.join(', ')}`); if(route.cur==='app'){ if(r.n) A.tab='cart'; break } if(r.n){ save(); location.hash='#panier'; return } break }
     case 'rate': { const ro=S.orders.find(x=>x.id===id); if(!ro||ro.status!=='Livrée'){ toast('Vous pourrez donner votre avis après la livraison.'); return }
@@ -1863,7 +1867,7 @@ document.addEventListener('click',async e=>{
     case 'exportFw': copy([['N°','Date','Client','Type','Fruwies','Solde après','Commande','Motif','Par'],...S.ledger.map(t=>[t.id,t.date,acct(t.acc)?.name,t.type,t.delta,t.after,t.order||'',t.reason,t.by])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'Historique copié (CSV)'); return;
     case 'pdel': if(S.confirmDel===id){ S.confirmDel=null; const p=prod(id); S.products=S.products.filter(x=>x.id!==id); delete S.cart.p[id]; delete S.cart.p[id+PC]; render(true); if(await deleteDoc('products/'+id)) toast(`${p.name} supprimé`); save(); return } S.confirmDel=id; break;
     case 'promoDel': if(S.confirmDel==='promo:'+id){ S.confirmDel=null; S.promos=S.promos.filter(x=>x.code!==id); render(true); if(await deleteDoc('promos/'+id)) toast(`Code ${id} supprimé`); save(); return } S.confirmDel='promo:'+id; break;
-    case 'zoneDel': S.settings.zones.splice(+id,1); applySettings(); render(true); if(await saveSettings()) toast('Zone retirée'); save(); return;
+    case 'zoneDel': { if(S.confirmDel!=='zone:'+id){ S.confirmDel='zone:'+id; break } S.confirmDel=null; S.settings.zones=S.settings.zones.filter(z=>z.name!==id); applySettings(); render(true); if(await saveSettings()) toast(`${id} supprimée des zones de livraison`); save(); return }
     case 'reset': { const keep={products:S.products,promos:S.promos,settings:S.settings,costs:S.costs,cats:S.cats,staff:S.staff,staffSession:S.staffSession,adminTab:S.adminTab}; try{localStorage.removeItem(KEY)}catch(_){ } S={...freshState(),...keep}; applySettings(); toast('Commandes et comptes de ce navigateur réinitialisés'); break }
     /* espace pro, catalogues, équipe */
     case 'staffLogout': S.staffSession=null; S.proOrder=null; toast('Déconnecté de l\'Espace pro'); if(route.cur==='admin'){ save(); location.hash='#pro'; return } break;
