@@ -35,5 +35,5 @@ Liste gardée dans le dépôt pour ne rien oublier d'une session à l'autre.
 ## Android sur le Mac de W (où on en est, 10 déc.)
 - Fait : Node.js installé, outils Xcode en ligne de commande installés, projet cloné, `npm install`, `npm run sync`, Android Studio ouvert (JVM 21), Gradle sync OK, build OK.
 - Téléphone virtuel : « Medium Phone API 37 » trop lourd pour le MacBook Air Intel (bloqué) → créé « Small Phone » API 34 x86_64, il démarre.
-- Reste : lancer ▶ sur Small Phone et vérifier que FRUWA s'ouvre. Ensuite supprimer « Medium Phone API 37 ».
+- 11 déc. : FRUWA s'ouvre sur l'émulateur Android (Small Phone API 34, accélération graphique « Software » sinon écran noir). Reste : tester le parcours, supprimer « Medium Phone API 37 ».
 - Pour reprendre : ouvrir Android Studio, Device Manager → ▶ sur Small Phone, attendre l'accueil Android, puis ▶ vert en haut.
