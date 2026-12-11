@@ -1926,6 +1926,8 @@ document.addEventListener('input',e=>{
   if(e.target.id==='ap-addr') $('#ap-newaddr').hidden=e.target.value!=='new';
   if(e.target.id==='pro-fee'){ const o=S.orders.find(x=>x.id===S.proOrder), v=parseFloat(e.target.value.replace(',','.')); $('#pro-due').textContent=v>=0?eur(amountDue(o).prod+Math.round(v*100)):eur(amountDue(o).prod)+' + livraison' }
 });
+// remplissage automatique du téléphone (Safari, Chrome) : parfois sans événement « input »
+document.addEventListener('change',e=>{ if(e.target.id==='co-cp') checkCp(); if(e.target.id==='co-address') S.addr=e.target.value });
 function checkCp(){
   const i=$('#co-cp'), m=$('#co-cpMsg'), sel=$('#co-city'), fee=$('#co-fee'); if(!i) return;
   const v=i.value.trim(), z=zonesFor(v); S.cp=v; const cur=sel.value;
@@ -2040,7 +2042,7 @@ document.addEventListener('submit',async e=>{
     if(!zonesFor(cp).length) return errEl.textContent='Ce code postal n\'est pas dans notre zone de livraison.';
     if(!addr) return errEl.textContent='Indiquez votre adresse.';
     const date=document.querySelector('[name=date]:checked'); if(!date) return errEl.textContent='Choisissez un jour de livraison.';
-    const a=me(), city=g('co-city'), notes=($('#co-notes')?.value||'').trim(), repl=document.querySelector('[name=repl]:checked')?.value;
+    const zs=zonesFor(cp), a=me(), city=zs.includes(g('co-city'))?g('co-city'):zs[0], notes=($('#co-notes')?.value||'').trim(), repl=document.querySelector('[name=repl]:checked')?.value;
     const r=await submitOrder({accId:a.id,cart:S.cart,date:date.value,slot:document.querySelector('#checkout [name=slot]:checked')?.value||'',address:addr,city,cp,phone:a.phone,pay:document.querySelector('[name=pay]:checked').value,fwUse:S.fwUse||0,promoCode:S.promoApplied,fee:freeBy(totals().sub)?0:null,source:'site',notes,repl});
     if(!r.ok) return errEl.textContent=r.err;
     if(r.offline) toast('Commande enregistrée : elle sera envoyée dès que la connexion revient.');
