@@ -47,6 +47,11 @@ const cookie=async p=>{ const c=p.locator("text=J'ai compris").first(); if(await
   ok(JSON.stringify(zs)===JSON.stringify(['Toulon','Hyères']),'commune La Crau supprimée en ligne, les autres gardées : '+zs.join(', '));
   ok(await p.evaluate(()=>!zonesFor('83260').length),'le code postal 83260 n\'est plus livré');
   if(OUT) await p.screenshot({path:OUT+'/admin-app-2-reglages.png'});
+  // tarif de livraison par commune (km et tarif fixe)
+  await p.fill('#apView #zk-0','12.5'); await p.press('#apView #zk-0','Tab'); await p.waitForTimeout(900);
+  await p.fill('#apView #zf-1','4.50'); await p.press('#apView #zf-1','Tab'); await p.waitForTimeout(900);
+  const zz=(await q(`select data->'settings'->'zones' z from public.shop`))[0].z;
+  ok(zz[0].km===12.5&&zz[1].fee===450,'km (12,5) et tarif fixe (4,50 €) enregistrés en ligne : '+JSON.stringify(zz.map(z=>[z.name,z.km,z.fee])));
   // retour
   await p.click('#apView >> text=‹ Espace pro'); await p.waitForTimeout(300);
   ok(await p.evaluate(()=>AP().tab==='pro'&&location.hash==='#app'),'« ‹ Espace pro » ramène à l\'Espace pro de l\'app');
