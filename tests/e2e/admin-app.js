@@ -19,6 +19,14 @@ const cookie=async p=>{ const c=p.locator("text=J'ai compris").first(); if(await
   await p.route(SITE+'/**',r=>{ let f=new URL(r.request().url()).pathname; if(f==='/') f='/index.html'; f=path.join(ROOT,f); r.fulfill({status:fs.existsSync(f)?200:404,contentType:types[path.extname(f)]||'text/plain',body:fs.existsSync(f)?fs.readFileSync(f):''}) });
   await p.route(/fonts/,r=>r.fulfill({status:200,contentType:'text/css',body:''})); await attach(p,{url:SB});
   await p.goto(SITE+'/#app'); await p.waitForTimeout(800); await cookie(p);
+  // visite sans compte, compte obligatoire pour commander, plus de bandeau « Version d'essai »
+  ok(!/Version d.essai|prix d.exemple/i.test(await p.textContent('#appStage')),'plus de bandeau « Version d\'essai · prix d\'exemple » dans l\'app');
+  ok(await p.isVisible('#apView >> text=Découvrir la boutique sans compte'),'écran d\'accueil : bouton « Découvrir la boutique sans compte »');
+  await p.click('#apView >> text=Découvrir la boutique sans compte'); await p.waitForTimeout(300);
+  ok(await p.evaluate(()=>AP().tab==='shop')&&await p.isVisible('.ap-tabbar')&&await p.isVisible('#apView >> text=Pommes'),'sans compte : la boutique et la barre d\'onglets s\'affichent');
+  await p.evaluate(()=>{ S.cart={p:{pomme:500},b:{}}; AP().tab='checkout'; render(true) }); await p.waitForTimeout(300);
+  ok(await p.isVisible('#apView >> text=Connectez-vous pour commander')&&!(await p.isVisible('#ap-checkout')),'sans compte : pour commander, il faut se connecter (panier gardé)');
+  await p.evaluate(()=>{ S.cart={p:{},b:{}}; save() });
   await p.evaluate(()=>{ AP().tab='pro'; render(true) }); await p.waitForTimeout(300);
   await p.fill('#apView [data-form=staffLogin] [name=email]','admin@test.fr'); await p.fill('#apView [data-form=staffLogin] [name=pw]','test1234'); await p.click('#apView [data-form=staffLogin] [type=submit]'); await p.waitForTimeout(1200);
   await p.click('#apView >> text=Gestion complète (administration)'); await p.waitForTimeout(500);

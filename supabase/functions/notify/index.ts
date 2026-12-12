@@ -33,23 +33,31 @@ async function makeApnsToken(kid: string, team: string, pem: string) {
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(head)));
   return head + "." + b64u(sig);
 }
-// Renvoie "ok", "gone" (jeton à oublier) ou "fail"
+// Renvoie "ok", "gone" (jeton à oublier) ou "fail".
+// Un iPhone installé depuis Xcode a un jeton « sandbox », un iPhone installé depuis l'App Store ou TestFlight un jeton « production » :
+// on essaie d'abord le serveur Apple indiqué par APNS_SANDBOX, puis l'autre si Apple répond que le jeton n'est pas de ce serveur.
+// Ainsi, les deux marchent en même temps et aucun jeton de client n'est effacé par erreur.
 async function apnsSend(token: string, title: string, body: string): Promise<"ok" | "gone" | "fail"> {
   const kid = Deno.env.get("APNS_KEY_ID"), team = Deno.env.get("APNS_TEAM_ID"), pem = Deno.env.get("APNS_PRIVATE_KEY");
   if (!kid || !team || !pem) return "fail";
-  const host = Deno.env.get("APNS_SANDBOX") === "1" ? "api.sandbox.push.apple.com" : "api.push.apple.com";
-  const r = await fetch(`https://${host}/3/device/${token}`, {
-    method: "POST",
-    headers: { authorization: `bearer ${await apnsToken(kid, team, pem)}`, "apns-topic": Deno.env.get("APNS_BUNDLE_ID") || "fr.fruwa.app",
-      "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400) },
-    body: JSON.stringify({ aps: { alert: { title, body }, sound: "default" } }),
-  });
-  if (r.ok) return "ok";
-  const reason = (await r.json().catch(() => ({}))).reason || "";
-  if (r.status === 410 || reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic") return "gone";
-  if (r.status === 403) apnsJwt = null;                                       // jeton Apple refusé : on en refait un au prochain envoi
-  console.error("APNs", r.status, reason);
-  return "fail";
+  const hosts = Deno.env.get("APNS_SANDBOX") === "1" ? ["api.sandbox.push.apple.com", "api.push.apple.com"] : ["api.push.apple.com", "api.sandbox.push.apple.com"];
+  let bad = 0;
+  for (const host of hosts) {
+    const r = await fetch(`https://${host}/3/device/${token}`, {
+      method: "POST",
+      headers: { authorization: `bearer ${await apnsToken(kid, team, pem)}`, "apns-topic": Deno.env.get("APNS_BUNDLE_ID") || "fr.fruwa.app",
+        "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400) },
+      body: JSON.stringify({ aps: { alert: { title, body }, sound: "default" } }),
+    });
+    if (r.ok) return "ok";
+    const reason = (await r.json().catch(() => ({}))).reason || "";
+    if (reason === "BadDeviceToken") { bad++; continue; }                     // jeton de l'autre serveur : on essaie l'autre
+    if (r.status === 410 || reason === "DeviceTokenNotForTopic") return "gone";
+    if (r.status === 403) apnsJwt = null;                                     // jeton Apple refusé : on en refait un au prochain envoi
+    console.error("APNs", host, r.status, reason);
+    return "fail";
+  }
+  return bad === hosts.length ? "gone" : "fail";
 }
 
 const STATUS: Record<string, string> = {

@@ -661,7 +661,7 @@ function prodCard(bp){
   return `<article class="prod ${any?'in':''} ${p.out?'out':''}">
     <div class="ph" style="--pc:${p.color}">${pic(p)}${picTag(p)}${p.out?'<span class="outtag">Épuisé</span>':p.featured?'<span class="feat">En ce moment</span>':''}</div>
     <div class="body"><span class="cat">${esc(catName(p.cat))}${p.sub?' · '+esc(p.sub):''}</span><h3>${esc(p.name)}</h3><span class="pk num">${priceTxt(bp)} <span class="ex">EX.</span></span>
-      <span class="origin">Origine : ${p.origin?`<b>${esc(p.origin)}</b>`:'<i>à renseigner</i>'}</span></div>
+      ${p.origin?`<span class="origin">Origine : <b>${esc(p.origin)}</b></span>`:''}</div>
     <div class="foot">${p.out?`<p class="small muted">Épuisé pour le moment. Revenez bientôt !</p>${inCart?`<button class="btn ghost sm" data-act="prem" data-id="${p.id}">Retirer du panier</button>`:''}</div>`:`
       ${modeSwitch(bp,p.unit,'pmode')}
       ${any&&!inCart?`<p class="small muted" style="margin:0">Déjà dans le panier : ${cartTxt(bp)}</p>`:''}
@@ -1026,13 +1026,13 @@ V.confirmation=()=>{
 
 /* ================= PAGES LÉGALES (modèles à compléter et à faire relire) ================= */
 const TODO=t=>`<span class="todo">[${t} : à compléter]</span>`;
-const legalHead=t=>`<span class="tag or">Modèle à compléter</span>${H1(t)}<p class="msg info">Les passages en orange sont à remplir avec vos vraies informations. Faites relire ces pages par un professionnel (juriste, expert-comptable ou CCI) avant la mise en ligne.</p>`;
+const legalHead=(t,todo)=>!todo?H1(t):`<span class="tag or">Modèle à compléter</span>${H1(t)}<p class="msg info">Les passages en orange sont à remplir avec vos vraies informations. Faites relire ces pages par un professionnel (juriste, expert-comptable ou CCI) avant la mise en ligne.</p>`;
 V.mentions=()=>`<div class="block legal">${legalHead('Mentions légales')}
   <h2>Éditeur du site</h2><p>Wahil BAADI, entrepreneur individuel (micro-entreprise), exerçant sous le nom commercial WB. FRUWA est la marque du site et de l'application.<br>Adresse : 3 passage Romaine Laureri, 83210 Solliès-Pont<br>SIRET : 999 410 582 00012 · RCS Toulon 999 410 582<br>TVA non applicable, art. 293 B du CGI<br>E-mail : <a href="mailto:fruwa@outlook.fr">fruwa@outlook.fr</a> · Téléphone : <a href="tel:+33749810893">07 49 81 08 93</a></p>
   <h2>Directeur de la publication</h2><p>Wahil BAADI</p>
   <h2>Hébergement</h2><p>Site : GitHub Pages, GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis · +1 877 448 4820.<br>Données et comptes : Supabase Pte. Ltd., 65 Chulia Street #38-02/03, OCBC Centre, Singapour 049513 · contact : supabase.com/contact-us. Serveurs situés à Zurich (Suisse).</p>
   <h2>Propriété</h2><p>Les textes, logos, personnages et visuels FRUWA ne peuvent pas être réutilisés sans autorisation.</p></div>`;
-V.cgv=()=>`<div class="block legal">${legalHead('Conditions générales de vente')}
+V.cgv=()=>`<div class="block legal">${legalHead('Conditions générales de vente',true)}
   <h2>1. Qui sommes-nous</h2><p>Les présentes conditions s'appliquent aux commandes passées sur le site et l'application FRUWA, édités par Wahil BAADI, entrepreneur individuel, nom commercial WB (voir les <a href="#mentions">mentions légales</a>).</p>
   <h2>2. Commande</h2><ul><li>Un compte client est nécessaire pour commander.</li><li>Vous pouvez modifier votre commande (produits, jour, créneau, adresse, indications, paiement) jusqu'à minuit la veille de la livraison, depuis « Mon compte » ou l'application. Une commande ne peut pas être annulée.</li>${MIN_ORDER>0?`<li>Minimum de commande : ${eur(MIN_ORDER)} de produits.</li>`:''}<li>Commande avant ${CUTOFF_H} h la veille pour une livraison le lendemain (ou un jour suivant au choix), selon les jours de livraison proposés et dans la limite des places disponibles.</li><li>Les produits sont vendus au poids (par tranches de 50 g) ou à la pièce, selon le produit.</li></ul>
   <h2>3. Prix</h2><p>Les prix sont indiqués en euros (TVA non applicable, art. 293 B du CGI). Le prix payé est celui affiché au moment de la commande, pour le poids ou le nombre de pièces choisi.</p>
@@ -1049,7 +1049,7 @@ V.confidentialite=()=>`<div class="block legal">${legalHead('Confidentialité et
   <h2>Les données que nous gardons</h2><p>Votre nom, e-mail, téléphone, adresses de livraison, commandes, avis et votre solde de Fruwies. Si vous acceptez les notifications dans l'application, nous gardons aussi un identifiant technique de votre appareil, qui sert uniquement à vous envoyer les messages liés à vos commandes (commande reçue, livreur en route…). Elles servent uniquement à préparer et livrer vos commandes, à gérer votre compte et le programme FRUWIES.</p>
   <h2>Ce que nous ne collectons pas</h2><p>Pas de géolocalisation, pas d'accès à vos contacts, à votre appareil photo ou à vos fichiers. Pas de publicité, pas de revente de données, pas de mesure d'audience.</p>
   <h2>Avec qui elles sont partagées</h2><p>Avec personne à des fins commerciales. Seuls l'équipe FRUWA (livreurs, administration) et nos prestataires techniques y ont accès, pour faire fonctionner le service : Supabase (base de données, comptes et envoi des e-mails de connexion), GitHub Pages (hébergement du site), et, pour les notifications, Apple (iPhone) ou Google (Android). Les données circulent de façon chiffrée (HTTPS). Vos données sont stockées en Suisse (Zurich), un pays reconnu par l'Union européenne comme offrant un niveau de protection équivalent au RGPD.</p>
-  <h2>Combien de temps</h2><p>Tant que votre compte existe. Si vous le supprimez, vos informations personnelles sont effacées. Les commandes payées restent enregistrées sans votre nom, car FRUWA doit les garder pour sa comptabilité. ${TODO('Durée de conservation des factures et commandes (souvent 10 ans)')}</p>
+  <h2>Combien de temps</h2><p>Tant que votre compte existe. Si vous le supprimez, vos informations personnelles sont effacées. Les commandes payées restent enregistrées sans votre nom, car FRUWA doit les garder pour sa comptabilité. Les factures et pièces comptables sont conservées 10 ans, comme l'exige la loi (article L123-22 du Code de commerce).</p>
   <h2>Supprimer votre compte</h2><p>Dans l'application ou sur le site : « Mon compte », puis « Supprimer mon compte ». La suppression est immédiate. Vous pouvez aussi nous écrire : <a href="mailto:fruwa@outlook.fr">fruwa@outlook.fr</a>.</p>
   <h2>Vos droits</h2><p>Vous pouvez voir et modifier vos informations dans « Mon compte », et supprimer votre compte à tout moment. Vous pouvez désactiver les notifications dans les réglages de votre téléphone. Pour toute question : <a href="mailto:fruwa@outlook.fr">fruwa@outlook.fr</a>. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
   <h2>Enfants</h2><p>FRUWA s'adresse aux adultes. Il faut être majeur pour créer un compte et commander.</p>
@@ -1569,7 +1569,7 @@ function adEquipe(){
       <label class="f" for="sp-pw">Nouveau mot de passe<input type="password" id="sp-pw" name="pw" autocomplete="new-password"></label>
       <div class="err" data-err aria-live="polite"></div><button class="btn green sm" type="submit" style="justify-self:start">Changer</button></form>
   </div>
-  <p class="small muted">Maquette : l'équipe est enregistrée dans ce navigateur. Sur le vrai site, chaque livreur se connectera depuis son propre téléphone.</p>`;
+  ${typeof CL!=='undefined'&&CL.on?'':'<p class="small muted">Maquette : l\'équipe est enregistrée dans ce navigateur. Sur le vrai site, chaque livreur se connectera depuis son propre téléphone.</p>'}`;
 }
 
 /* ================= APPLICATION MOBILE (même données, mêmes règles) ================= */
@@ -1668,7 +1668,8 @@ AV.gate=()=>`<div style="text-align:center;display:grid;gap:6px;padding-top:18px
     <p style="font-weight:600">Connectez-vous ou créez votre compte pour commander vos fruits et légumes.</p>
   </div>
   ${authForms('ap-')}
-  <p class="small muted" style="text-align:center">Votre compte vous permet de suivre vos livraisons et de gagner des Fruwies. Il fonctionne aussi sur le site.</p>
+  <button class="ap-btn ghost" data-act="a-guest">Découvrir la boutique sans compte</button>
+  <p class="small muted" style="text-align:center">Votre compte vous permet de commander, de suivre vos livraisons et de gagner des Fruwies. Il fonctionne aussi sur le site.</p>
   ${proLink}`;
 const themeBox=()=>{ const m=S.theme||'auto'; return `<div style="display:grid;gap:6px"><b class="small">Apparence</b><div class="ap-seg three" role="group" aria-label="Apparence">${[['auto','Auto'],['day','Jour'],['night','Nuit']].map(([k,l])=>`<button data-act="a-theme" data-id="${k}" aria-pressed="${m===k}">${l}</button>`).join('')}</div><span class="small muted">Auto suit le réglage clair / sombre du téléphone.</span></div>` };
 AV.account=()=>{ const a=me(); if(!a) return `<h2 style="font-size:1.6rem">Mon compte</h2>${authForms('ap-')}${themeBox()}${proLink}`;
@@ -1710,17 +1711,17 @@ AV.pro=()=>{ const m=staffMe();
     ${o?`${ticketHTML(o)}${proActions(o)}<button class="link small" data-act="proClose" style="align-self:flex-start">Fermer ce ticket</button>`:''}
     <div class="ap-sec"><h3>Livraisons à faire</h3></div>
     ${tour.length?`<div class="ap-list">${tour.map(x=>`<button data-act="proOpen" data-id="${esc(x.id)}"><span><b>${esc(x.id)}</b> · ${esc(x.city)}<br><span class="small muted">${whenTxt(x)} · ${esc(x.status)}</span></span><span>›</span></button>`).join('')}</div>`:'<p class="muted small">Aucune livraison en attente.</p>'}
-    <p class="small muted">Maquette : seules les commandes passées dans ce navigateur apparaissent.</p>`};
+    ${typeof CL!=='undefined'&&CL.on?'':'<p class="small muted">Maquette : seules les commandes passées dans ce navigateur apparaissent.</p>'}`};
 function appSheet(){ const A=AP(), p=sprod(A.sheet); if(!p) return ''; const g=A.pick, bp=prod(p.pid);
   return `<div class="ap-shade" data-act="a-close"></div><div class="ap-sheet ${A.anim?'anim':''}" role="dialog" aria-label="${esc(p.name)}">
     <div class="grab"></div><div class="heroimg" style="--pc:${p.color}">${pic(p,110)}${picTag(p)}</div>
     <div><span class="small" style="color:var(--green);font-weight:700;text-transform:uppercase;letter-spacing:.05em">${esc(catName(p.cat))} · ${esc(p.sub)}</span><h2 style="font-size:1.6rem">${esc(p.name)}</h2></div>
-    <div class="ap-facts">${modesOf(bp).filter((u,i,ms)=>!(u==='piece'&&vprod(bp,u).est&&ms.includes('kg'))).map(u=>{const v=vprod(bp,u);return `<div>${u==='piece'?(v.est?'À la pièce, pesé':'Prix à la pièce'):'Prix au kilo'}<b class="num">${v.est?`${eur(v.pkg)} / kg`:eur(v.pk)}</b></div>`}).join('')}<div>Origine<b>${p.origin?esc(p.origin):'<i>à renseigner</i>'}</b></div></div>
+    <div class="ap-facts">${modesOf(bp).filter((u,i,ms)=>!(u==='piece'&&vprod(bp,u).est&&ms.includes('kg'))).map(u=>{const v=vprod(bp,u);return `<div>${u==='piece'?(v.est?'À la pièce, pesé':'Prix à la pièce'):'Prix au kilo'}<b class="num">${v.est?`${eur(v.pkg)} / kg`:eur(v.pk)}</b></div>`}).join('')}${p.origin?`<div>Origine<b>${esc(p.origin)}</b></div>`:''}</div>
     ${p.out?`<p class="msg ko">Épuisé pour le moment. Revenez bientôt !</p>`:`${modeSwitch(bp,p.unit,'a-mode')}${qtyBox(p,g,{cls:'ap-bigstep',dec:'a-dec',inc:'a-inc',act:'aqty',idp:'s'})}
     ${p.est?`<p class="small muted" style="text-align:center;margin:0">${EST_NOTE} Prix : ${eur(p.pkg)} / kg.</p>`:''}<button class="ap-btn go" data-act="a-add">${S.cart.p[p.id]?'Mettre à jour':'Ajouter'}${p.est?'':` · ${eur(linePrice(p,g))}`}</button>`}
     ${S.cart.p[p.id]?'<button class="ap-btn ghost" data-act="a-remove">Retirer du panier</button>':''}
   </div>`}
-function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me() && A.tab!=='pro' && A.tab!=='legal' && A.tab!=='admin'; const n=totals().count;
+function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me() && !A.guest && A.tab!=='pro' && A.tab!=='legal' && A.tab!=='admin'; const n=totals().count;
   const tabs=[['home','Accueil','home'],['shop','Boutique','shop'],['cart','Panier','cart'],['fruwies','Fruwies','fruwies'],['orders','Commandes','orders'],['account','Compte','account']];
   const html=`<div class="stage"><div class="intro">
       <span class="tag or" style="justify-self:start">Aperçu de l'application</span>
@@ -1731,7 +1732,7 @@ function appStage(){ const A=AP(); if(!AV[A.tab]) A.tab='home'; const gate=!me()
     </div>
     <div class="phone"><div class="screen">
       <div class="ap-status"><span>9:41</span><div class="island"></div><span class="ic"><i style="width:16px;height:9px"></i><i style="width:22px;height:11px;border-radius:3px"></i></span></div>
-      <div class="demo-note">Version d’essai · prix d’exemple · commandes envoyées à FRUWA</div><div class="ap-view" id="apView">${gate?AV.gate():AV[A.tab]()}</div>
+      <div class="ap-view" id="apView">${gate?AV.gate():AV[A.tab]()}</div>
       <nav ${gate?'hidden':''} class="ap-tabbar" aria-label="Navigation de l'application">${tabs.map(([k,l,i])=>`<button data-act="a-tab" data-id="${k}" ${A.tab===k||(k==='cart'&&A.tab==='checkout')||(k==='account'&&(A.tab==='pro'||A.tab==='legal'||A.tab==='admin'))?'aria-current="page"':''}>${aicon(i)}${l}${k==='cart'&&n?`<span class="ap-badge">${n}</span>`:''}</button>`).join('')}</nav>
       ${appSheet()}
       ${A.push&&Date.now()-(A.pushAt||0)<3500?`<div class="ap-push ${A.pushAnim?'anim':''}" role="status" data-act="a-push-close" style="cursor:pointer"><span class="ico">FRU</span><span><b>FRUWA</b><br>${esc(A.push)}</span></div>`:''}
@@ -1895,6 +1896,7 @@ document.addEventListener('click',async e=>{
     case 'push-on': { const b=a; b.disabled=true; const r=await pushEnable(); b.disabled=false; toast(r.ok?'Notifications activées ✓':r.err); render(true); return }
     case 'resetAgain': S.resetSent=null; render(true); return;
     case 'a-legal': { if(!LEGAL[id]) return; A.legal=id; A.tab='legal'; A.sheet=null; render(false); document.getElementById('apView')?.scrollTo?.(0,0); save(); return }
+    case 'a-guest': A.guest=true; A.tab='shop'; A.sheet=null; render(false); save(); return;
     case 'a-tab': A.tab=id; A.sheet=null; if(id==='checkout'&&!S.session){ /* formulaire de connexion affiché */ } render(false); save(); return;
     case 'a-cat': A.cat=id; A.sub=''; A.tab='shop'; break;
     case 'a-theme': S.theme=id; applyTheme(); break;
