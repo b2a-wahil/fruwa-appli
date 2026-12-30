@@ -1,0 +1,15 @@
+// Hébergement Cloudflare (Workers, fichiers statiques).
+// Avant chaque mise en ligne, seuls les fichiers du site sont copiés dans dist/ :
+// le code iPhone/Android, les tests et Supabase ne sont jamais publiés.
+{
+  "name": "fruwa-appli",
+  "compatibility_date": "2025-11-01",
+  "build": {
+    "command": "rm -rf dist && mkdir dist && cp -r index.html config.js splash.js app.js supabase.js sw.js manifest.webmanifest _headers icones dist/"
+  },
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}
