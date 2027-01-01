@@ -1113,7 +1113,7 @@ V.cgv=()=>`<div class="block legal">${legalHead('Conditions générales de vente
 V.confidentialite=()=>`<div class="block legal">${legalHead('Confidentialité et cookies')}
   <p>Cette politique s'applique au site FRUWA et aux applications FRUWA pour Android et iPhone. Responsable : l'éditeur indiqué dans les <a href="#mentions">mentions légales</a>.</p>
   <h2>Les données que nous gardons</h2><p>Votre nom, e-mail, téléphone, adresses de livraison, commandes, avis et votre solde de Fruwies. Si vous acceptez les notifications dans l'application, nous gardons aussi un identifiant technique de votre appareil, qui sert uniquement à vous envoyer les messages liés à vos commandes (commande reçue, livreur en route…). Elles servent uniquement à préparer et livrer vos commandes, à gérer votre compte et le programme FRUWIES.</p>
-  <h2>Ce que nous ne collectons pas</h2><p>Pas de géolocalisation, pas d'accès à vos contacts, à votre appareil photo ou à vos fichiers. Pas de publicité, pas de revente de données, pas de mesure d'audience.</p>
+  <h2>Ce que nous ne collectons pas</h2><p>Pas de géolocalisation, pas d'accès à vos contacts, à votre appareil photo ou à vos fichiers. Pas de publicité, pas de revente de données, pas de cookie publicitaire ni de traceur.</p><h2>Compteur de visites</h2><p>Pour connaître le nombre de visiteurs, l'appareil note seulement la date du jour de sa dernière visite et ajoute 1 à un compteur global (une fois par jour). Aucun nom, aucune adresse IP, aucun identifiant n'est enregistré : ce compteur ne permet pas de savoir qui a visité.</p>
   <h2>Avec qui elles sont partagées</h2><p>Avec personne à des fins commerciales. Seuls l'équipe FRUWA (livreurs, administration) et nos prestataires techniques y ont accès, pour faire fonctionner le service : Supabase (base de données, comptes et envoi des e-mails de connexion), Cloudflare (hébergement du site), et, pour les notifications, Apple (iPhone) ou Google (Android). Les données circulent de façon chiffrée (HTTPS). Vos données sont stockées en Suisse (Zurich), un pays reconnu par l'Union européenne comme offrant un niveau de protection équivalent au RGPD.</p>
   <h2>Combien de temps</h2><p>Tant que votre compte existe. Si vous le supprimez, vos informations personnelles sont effacées. Les commandes payées restent enregistrées sans votre nom, car FRUWA doit les garder pour sa comptabilité. Les factures et pièces comptables sont conservées 10 ans, comme l'exige la loi (article L123-22 du Code de commerce).</p>
   <h2>Supprimer votre compte</h2><p>Dans l'application ou sur le site : « Mon compte », puis « Supprimer mon compte ». La suppression est immédiate. Vous pouvez aussi nous écrire : <a href="mailto:fruwa@outlook.fr">fruwa@outlook.fr</a>.</p>
@@ -1214,11 +1214,21 @@ function adBord(){
   liveCA.filter(o=>String(o.created||'').slice(0,10)>=s30).forEach(o=>(o.items||[]).forEach(it=>{ const t=top[it.id]||(top[it.id]={name:it.name,g:0,pc:0,c:0,n:0});
     if(it.unit==='kg') t.g+=+it.q||0; else t.pc+=+it.q||0; t.c+=+it.c||0; t.n++ }));
   const best=Object.values(top).sort((a,b)=>b.c-a.c).slice(0,10), maxC=best[0]?.c||1;
+  if(typeof CL!=='undefined'&&CL.on&&!S.visits&&!S.visitsLoading){ S.visitsLoading=true;
+    CL.sb.rpc('admin_visits',{p_days:30}).then(({data,error})=>{ S.visitsLoading=false; S.visits=error?{err:/admin_visits|function/i.test(error.message||'')?'missing':'err'}:{rows:data||[]}; if(S.adminTab==='bord'||!S.adminTab) render(true) },()=>{ S.visitsLoading=false }) }
+  const VR=S.visits?.rows||[], vsum=f=>VR.filter(r=>f(String(r.day).slice(0,10))).reduce((t,r)=>t+(r.web||0)+(r.app||0),0);
+  const V=[['Aujourd\'hui',vsum(k=>k===today)],['7 derniers jours',vsum(k=>k>=from7&&k<=today)],['30 derniers jours',vsum(()=>true)]];
+  const v14=[...Array(14)].map((_,i)=>{ const x=new Date(now); x.setDate(x.getDate()-13+i); const k=iso(x), r=VR.find(y=>String(y.day).slice(0,10)===k); return {k,n:r?(r.web||0)+(r.app||0):0} }), vmax=Math.max(1,...v14.map(x=>x.n));
+  const visitsPanel=!(typeof CL!=='undefined'&&CL.on)?'':`<div class="panel"><h3>Visiteurs</h3>${S.visits?.err==='missing'?'<p class="small">Pour voir les visiteurs : collez le fichier <b>20-visites.sql</b> dans Supabase › SQL Editor.</p>':S.visits?.err?'<p class="small muted">Visiteurs indisponibles pour le moment.</p>':!S.visits?'<p class="small muted">Chargement…</p>':`
+    <div class="kpis k3">${V.map(([l,n])=>`<div><span class="muted small">${l}</span><b class="num">${n}</b></div>`).join('')}</div>
+    <div class="vis-bars" aria-label="Visiteurs des 14 derniers jours">${v14.map(x=>`<span title="${fmtDate(fromIso(x.k))} : ${x.n}" style="height:${Math.max(3,Math.round(x.n/vmax*100))}%"></span>`).join('')}</div>
+    <p class="small muted">Site + applis, 14 derniers jours. Chaque téléphone ou ordinateur compte 1 fois par jour. Anonyme : on ne sait pas qui visite.</p>`}</div>`;
   const caTxt=caFrom?new Date(caFrom).toLocaleString('fr-FR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   return `<p class="small muted">Vue d'ensemble de l'activité. « Encaissé » vient du livre des recettes (livraisons encaissées) ; « Commandes » compte les commandes reçues, hors annulées.</p>
   <div class="panel"><p class="small">${caFrom?`Chiffres comptés depuis le <b>${caTxt}</b>.`:'Chiffres comptés depuis le début.'} Remettre à zéro ne supprime aucune commande et ne touche pas au livre des recettes.</p>
     <button class="btn ${S.confirmCa?'danger':'ghost'} sm" type="button" data-act="caReset">${S.confirmCa?'Confirmer : repartir de 0 maintenant':'Remettre les chiffres à zéro'}</button>${S.confirmCa?' <button class="link small" type="button" data-act="caResetNo">Annuler</button>':''}${caFrom&&!S.confirmCa?' <button class="link small" type="button" data-act="caAll">Revoir les chiffres depuis le début</button>':''}</div>
   <div class="bord-per">${P.map(([l,x])=>`<div class="panel"><h3>${l}</h3><div class="kpis k3"><div><span class="muted small">Encaissé</span><b class="num">${eur(x.cash)}</b></div><div><span class="muted small">Commandes</span><b class="num">${x.n}</b></div><div><span class="muted small">Panier moyen</span><b class="num">${x.n?eur(x.avg):'—'}</b></div></div></div>`).join('')}</div>
+  ${visitsPanel}
   ${todo||prep||unpaid?`<div class="panel"><h3>À faire</h3>${todo?`<p>📥 <b>${todo}</b> commande${todo>1?'s':''} en attente <button class="link small" data-act="adminTab" data-id="commandes">Voir</button></p>`:''}${prep?`<p>🧺 <b>${prep}</b> commande${prep>1?'s':''} à préparer</p>`:''}${unpaid?`<p>💶 <b>${unpaid}</b> livraison${unpaid>1?'s':''} pas encore encaissée${unpaid>1?'s':''}</p>`:''}</div>`:''}
   <h2>Prochaines livraisons</h2>
   <div class="tablewrap"><table><thead><tr><th>Jour</th><th>Commandes</th><th>Créneaux</th><th>À encaisser</th><th></th></tr></thead><tbody>
@@ -2365,6 +2375,9 @@ function cloudErr(e){ const m=String(e?.message||e||'');
 async function cloudInit(){
   const C=window.FRUWA_CLOUD; if(!C||!window.supabase) return;
   CL.sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit'}}); CL.on=true;
+  // compteur de visiteurs anonyme : 1 par jour et par appareil, rien d'autre n'est envoyé
+  try{ const k='fruwa-visite', d=new Date().toLocaleDateString('fr-CA',{timeZone:'Europe/Paris'});
+    if(localStorage.getItem(k)!==d){ localStorage.setItem(k,d); CL.sb.rpc('count_visit',{p_app:isNative()}).then(()=>{},()=>{}) } }catch(e){}
   // retour du lien « mot de passe oublié » reçu par e-mail
   const hp=new URLSearchParams((location.hash||'').replace(/^#/,''));
   if(hp.get('type')==='recovery'&&hp.get('access_token')){

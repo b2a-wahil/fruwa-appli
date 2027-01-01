@@ -32,6 +32,19 @@ const cookie=async p=>{ const c=p.locator("text=J'ai compris").first(); if(await
   const n0=await p.evaluate(()=>S.orders.length); ok(n0===3,'les 3 commandes de test sont chargées');
   await p.click('#apView [data-act=adminTab][data-id=bord]'); await p.waitForTimeout(300);
   const kpi=async()=>p.evaluate(()=>[...document.querySelectorAll('#apView .bord-per .panel')].map(x=>x.innerText.replace(/\s+/g,' ')).join(' | '));
+  const vis=async()=>(await q('select coalesce(sum(web+app),0)::int n from public.visits'))[0].n;
+  ok(await vis()===1,'visite comptée (1 appareil = 1 visite)');
+  { const p2=await (await b.newContext({serviceWorkers:'block'})).newPage(); await p2.route(SITE+'/**',r=>{ let f=new URL(r.request().url()).pathname; if(f==='/') f='/index.html'; f=path.join(ROOT,f); r.fulfill({status:fs.existsSync(f)?200:404,contentType:types[path.extname(f)]||'text/plain',body:fs.existsSync(f)?fs.readFileSync(f):''}) });
+    await p2.route(/fonts/,r=>r.fulfill({status:200,contentType:'text/css',body:''})); await attach(p2,{url:SB});
+    await p2.goto(SITE+'/#app'); await p2.waitForTimeout(1200); ok(await vis()===2,'un 2e appareil : 2 visites');
+    await p2.reload(); await p2.waitForTimeout(1200); await p2.close() }
+  ok(await vis()===2,'rechargée le même jour : pas comptée 2 fois');
+  await q(`insert into public.visits(day,web,app) values (current_date-2,5,2)`);
+  await p.evaluate(()=>{ S.visits=null; render(true) }); await p.waitForTimeout(800);
+  const vt=(await p.textContent('#apView').catch(()=>'')).replace(/\s+/g,' ');
+  ok(/Visiteurs Aujourd'hui ?2 ?7 derniers jours ?9 ?30 derniers jours ?9/.test(vt),'tableau de bord : visiteurs affichés ('+(vt.match(/Visiteurs.{0,80}/)||[''])[0]+')');
+  let vref=false; try{ await q(`select * from public.admin_visits(30)`) }catch(e){ vref=/administrateur/.test(e.message) }
+  ok(vref,'liste des visites : refusée sans être administrateur');
   const before=await kpi(); ok(/Commandes 3/.test(before),'tableau de bord : 3 commandes comptées ('+before.slice(0,90)+')');
   await p.click('#apView [data-act=caReset]'); await p.waitForTimeout(200);
   ok(/Confirmer/.test(await p.textContent('#apView [data-act=caReset]')),'remise à zéro du CA : demande confirmation');
