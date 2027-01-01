@@ -551,7 +551,7 @@ async function signup({name,email,phone,pw,code}){
     let parrain=null; const rc=(code||'').trim().toUpperCase();
     if(rc){ try{ const {data:pid,error:pe}=await CL.sb.rpc('referrer_of',{c:rc}); if(pe) throw pe; parrain=pid }catch(e){ return {ok:false,err:cloudErr(e)} }
       if(!parrain) return {ok:false,err:'Ce code de parrainage n\'existe pas.'} }
-    const {data,error}=await CL.sb.auth.signUp({email,password:pw,options:{data:{name,phone}}}); if(error) return {ok:false,err:cloudErr(error)};
+    const {data,error}=await CL.sb.auth.signUp({email,password:pw,options:{data:parrain?{name,phone,ref:rc,referredBy:parrain}:{name,phone}}}); if(error) return {ok:false,err:cloudErr(error)};
     if(!data.session) return {ok:false,err:'Compte créé ! Ouvrez l\'e-mail de confirmation reçu, puis connectez-vous.'};
     try{ await CL.sb.from('profiles').upsert({id:data.user.id,name,phone,data:parrain?{ref:rc,referredBy:parrain}:{}}) }catch(e){}
     await cloudAttach(data.user); pushCall({action:'signup'}); notify(data.user.id,'Bienvenue chez FRUWA ! Votre compte FRUWIES est ouvert.'); return {ok:true};
@@ -569,7 +569,9 @@ async function login(args){ const w=loginWait(); if(w) return {ok:false,err:w}; 
 async function loginOnce({email,pw}){
   if(typeof CL!=='undefined'&&CL.on){
     const {data,error}=await CL.sb.auth.signInWithPassword({email:(email||'').trim().toLowerCase(),password:pw||''}); if(error) return {ok:false,err:cloudErr(error)};
-    await cloudAttach(data.user); S.fwUse=0; S.promoApplied=''; return {ok:true};
+    await cloudAttach(data.user); S.fwUse=0; S.promoApplied='';
+    if(!CL.profData.signupNotified) pushCall({action:'signup'});   // compte confirmé par e-mail : l'équipe est prévenue à la 1re connexion (le serveur ne le fait qu'une fois, et seulement pour un compte récent)
+    return {ok:true};
   }
   const a=S.accounts.find(x=>x.email===(email||'').trim().toLowerCase());
   if(!a || a.pw!==await hashPw(pw||'')) return {ok:false,err:'E-mail ou mot de passe incorrect.'};
@@ -696,6 +698,10 @@ function shape(p,w=96){
     radis:`${sh(30)}${[[34,68,-18],[50,72,0],[66,68,18]].map(([x,y,r])=>`<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 -10C-3 -26 -10 -34 -12 -46C-4 -40 -1 -30 0 -10M0 -10C3 -26 10 -32 12 -44C5 -40 2 -30 0 -10" fill="#4E9A3A"/><ellipse rx="11" ry="12" fill="${F}"/><path d="M-10 4C-6 12 6 12 10 4C8 10 4 14 0 14C-4 14 -8 10 -10 4Z" fill="#F6F0F0"/><path d="M0 14v7" stroke="#E8DCDC" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="-4" cy="-4" rx="3" ry="2" fill="#fff" opacity=".4"/></g>`).join('')}`,
     celeri:`${sh(26,92)}${[[-12,'#8CC26A'],[-4,'#A6D07E'],[4,'#8CC26A'],[12,'#9AC874']].map(([d,col])=>`<path d="M${50+d} 90C${50+d*1.2} 70 ${50+d*1.6} 50 ${50+d*2.2} 34" stroke="${col}" stroke-width="9" stroke-linecap="round" fill="none"/>`).join('')}${[[24,26],[36,18],[50,14],[64,18],[76,26]].map(([x,y])=>`<path d="M${x} ${y+8}C${x-8} ${y} ${x-4} ${y-10} ${x} ${y-8}C${x+4} ${y-10} ${x+8} ${y} ${x} ${y+8}Z" fill="#4E9A3A"/>`).join('')}`,
     gingembre:`${sh(32)}<path d="M18 64C16 56 24 52 30 56C30 46 40 42 46 50C50 40 62 40 64 50C70 44 82 48 80 58C86 60 86 70 78 72C72 78 62 74 58 70C52 76 40 76 36 70C28 74 20 72 18 64Z" fill="${F}"/><path d="M30 56C32 60 34 64 36 70M46 50C48 56 50 62 52 72M64 50C64 56 62 62 58 70" stroke="${D}" stroke-width="1.3" fill="none" opacity=".45"/><g stroke="${D}" stroke-width="1" opacity=".35"><path d="M24 62h5M40 58h5M56 56h5M70 60h5M48 66h5"/></g>${hi(40,54,6,2.6,-10)}`,
+    'poire-saint-jean':`${sh(16)}<path d="M50 34C55 34 56 44 57 50C58 56 66 62 65 72C64 82 57 88 50 88C43 88 36 82 35 72C34 62 42 56 43 50C44 44 45 34 50 34Z" fill="${F}"/>${stem(50,35,8)}${leaf(52,30,-15,.7)}${hi(43,60,3.5,6,-15)}`,
+    'poire-williams':`${sh(24)}<path d="M50 24C57 24 58 36 59 44C60 52 74 58 74 72C74 84 62 90 50 90C38 90 26 84 26 72C26 58 40 52 41 44C42 36 43 24 50 24Z" fill="${F}"/>${stem(50,25,9)}${leaf(53,21,-15,.8)}${hi(39,60,5,8,-15)}`,
+    'poire-rocha':`${sh(20)}<path d="M50 22C56 22 57 34 59 44C61 54 70 60 70 72C70 84 60 90 50 90C40 90 30 84 30 72C30 60 39 54 41 44C43 34 44 22 50 22Z" fill="${F}"/>${dots([[47,27],[52,26],[49,31],[54,32],[46,34],[51,36],[55,38]],'rgba(120,80,30,.55)',1.6)}${stem(50,23,8)}${hi(41,60,4,8,-12)}`,
+    'poire-comice':`${sh(30)}<path d="M50 30C58 30 60 38 64 44C72 50 82 58 82 70C82 84 68 90 50 90C32 90 18 84 18 70C18 58 28 50 36 44C40 38 42 30 50 30Z" fill="${F}"/><ellipse cx="66" cy="68" rx="12" ry="10" fill="#D8402A" opacity=".45"/>${stem(50,31,9)}${leaf(53,27,-15,.85)}${hi(34,60,6,9,-15)}`,
     dattepaquet:`${sh(30)}<path d="M24 30H76L80 88H20Z" fill="#D8B98A"/><path d="M24 30H76L75 37H25Z" fill="#C4A170"/><text x="50" y="47" text-anchor="middle" font-size="8" font-weight="700" fill="#6B4A2A" font-family="system-ui,sans-serif">1 kg</text><rect x="30" y="52" width="40" height="28" rx="6" fill="#F8EEDC"/>${[[38,60],[50,59],[62,60],[44,71],[56,71]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="6.5" ry="4.5" fill="${F}"/>`).join('')}<path d="M24 30H76L80 88H20Z" fill="none" stroke="#B89466" stroke-width="1.2"/>`,
   };
   const generic={round:round(30)+leaf(52,29,-20)+hi(38,46),small:round(24,62)+hi(40,52),pear:art.poire,long:art.courgette,oval:`${sh(22)}<ellipse cx="50" cy="58" rx="24" ry="30" fill="${F}"/>${hi(40,46,5,8,-15)}`,
@@ -2353,7 +2359,7 @@ async function cloudInit(){
 async function cloudAttach(user){
   const md=user.user_metadata||{}; let prof=null;
   try{ prof=(await CL.sb.from('profiles').select('*').eq('id',user.id).maybeSingle()).data }catch(e){}
-  if(!prof){ prof={id:user.id,name:md.name||'',phone:md.phone||'',data:{}}; try{ const r=await CL.sb.from('profiles').upsert(prof).select('*').single(); if(r.data) prof=r.data }catch(e){} }
+  if(!prof){ prof={id:user.id,name:md.name||'',phone:md.phone||'',data:(isUuid(md.referredBy)&&md.referredBy!==user.id)?{ref:String(md.ref||'').slice(0,20),referredBy:md.referredBy}:{}}; try{ const r=await CL.sb.from('profiles').upsert(prof).select('*').single(); if(r.data) prof=r.data }catch(e){} }
   let a=acct(user.id);
   if(!a){ a={id:user.id,name:prof.name||user.email,email:user.email,phone:prof.phone||'',pw:null,code:genCode(),referredBy:null,welcomeUsed:false,addresses:[],created:iso(new Date())}; S.accounts.push(a) }
   a.name=prof.name||a.name; a.phone=prof.phone||a.phone; a.email=user.email;

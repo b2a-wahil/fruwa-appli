@@ -3,7 +3,7 @@ import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 // Seuls le site FRUWA et les applis iPhone/Android peuvent appeler cette fonction depuis un navigateur
-const ORIGINS = ["https://b2a-wahil.github.io", "capacitor://localhost", "https://localhost", "http://localhost"];
+const ORIGINS = ["https://fruwa.fr", "https://www.fruwa.fr", "https://fruwa-appli.fruwa.workers.dev", "https://b2a-wahil.github.io", "capacitor://localhost", "https://localhost", "http://localhost"];
 let cors: Record<string, string> = {};
 const corsFor = (req: Request) => {
   const o = req.headers.get("Origin") || "";
@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
       text = `${name} : ${r.text ? r.text.slice(0, 150) : "sans commentaire"}`;
     } else if (body.action === "signup") {
       const p = (await db.from("profiles").select("name,phone,data").eq("id", user.id).maybeSingle()).data;
-      if (!p || p.data?.signupNotified) return json({ sent: 0 });
+      if (!p || p.data?.signupNotified || !recent(user.created_at, 2 * 24 * 60)) return json({ sent: 0 });   // une seule fois, et seulement pour un compte créé il y a moins de 2 jours
       await db.from("profiles").update({ data: { ...(p.data || {}), signupNotified: true } }).eq("id", user.id);
       const staff = ((await db.from("staff").select("user_id")).data || []).map((x: { user_id: string }) => x.user_id);
       if (!staff.length) return json({ sent: 0 });
@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
       if (!text) return json({ error: "Message vide." }, 400);
     } else return json({ error: "Action inconnue." }, 400);
 
-    webpush.setVapidDetails("https://b2a-wahil.github.io/fruwa-appli/", k.public_key, k.private_key);
+    webpush.setVapidDetails("https://fruwa.fr/", k.public_key, k.private_key);
     let subsQ = db.from("push_subs").select("endpoint,sub"), natQ = db.from("push_native").select("token");
     if (only) { subsQ = subsQ.in("user_id", only); natQ = natQ.in("user_id", only); }
     const subs = (await subsQ).data || [], nat = (await natQ).data || [];
