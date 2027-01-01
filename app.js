@@ -33,6 +33,26 @@ const PIECES={avocat:120,ananas:290,mangue:180,melon:250,pasteque:450,salade:120
 const PW={pomme:180,poire:180,banane:180,orange:200,clementine:70,mandarine:80,citron:120,kiwi:90,mangue:400,ananas:1200,avocat:200,peche:150,nectarine:150,prune:50,
   melon:1000,pasteque:4000,grenade:300,figue:50,tomate:120,pdt:180,carotte:100,courgette:250,aubergine:300,poivron:180,concombre:350,oignon:150,ail:50,salade:400,brocoli:400,chou:1000,patatedouce:300};
 const DEFAULT_PRODUCTS = BASE_PRODUCTS.map(([id,name,cat,pk,color,shape],i)=>({id,name,cat,sub:SUB[id]||'',origin:'',pk:PIECES[id]?null:pk,pp:PIECES[id]??null,pw:PW[id]??null,unit:PIECES[id]?'piece':'kg',color,shape,visible:true,order:i}));
+/* Catalogue FRUWA donné par W (janvier 2027) : 39 produits, tous SANS prix.
+   Un produit sans prix n'apparaît pas dans la boutique : il devient visible dès que son prix est saisi dans Admin → Produits.
+   [id, nom, catalogue, sous-catégorie, couleur du dessin, dessin, vendu à la pièce ?, poids moyen d'une pièce (g) repris des estimations existantes] */
+const NOUVEAU_CATALOGUE=[
+  ['pomme-golden','Pomme Golden','fruits','Fruits à pépins','#E6C53A','pomme',0,180],['pomme-fuji','Pomme Fuji','fruits','Fruits à pépins','#D9534A','pomme',0,180],['pomme-royal-gala','Pomme Royal Gala','fruits','Fruits à pépins','#D8502F','pomme',0,180],
+  ['poire-saint-jean','Poire Saint-Jean','fruits','Fruits à pépins','#C9C94A','poire',0,180],['poire-williams','Poire Williams','fruits','Fruits à pépins','#E3CF4A','poire',0,180],['poire-rocha','Poire Rocha','fruits','Fruits à pépins','#C7B95A','poire',0,180],['poire-comice','Poire Comice','fruits','Fruits à pépins','#9DB445','poire',0,180],
+  ['banane','Banane','fruits','Fruits exotiques','#F2C53D','banane',0,180],['kaki-pomme','Kaki pomme','fruits','Autres fruits','#EE7A22','kaki',0,null],['kaki-muscat','Kaki muscat','fruits','Autres fruits','#E0641C','kaki',0,null],
+  ['grenade','Grenade','fruits','Autres fruits','#B3263A','grenade',0,300],['clementine','Clémentine','fruits','Agrumes','#F59A2E','clementine',0,70],
+  ['orange-table','Orange de table','fruits','Agrumes','#F28C28','orange',0,200],['orange-feuilles','Orange feuilles','fruits','Agrumes','#F28C28','orangefeuilles',0,200],['orange-jus','Orange à jus','fruits','Agrumes','#F5A02E','orange',0,200],
+  ['citron','Citron','fruits','Agrumes','#F4D93B','citron',0,120],['avocat','Avocat','fruits','Fruits exotiques','#3E6B2E','avocat',1,200],['kiwi-jaune','Kiwi jaune','fruits','Fruits exotiques','#8A6A3B','kiwijaune',0,90],
+  ['datte-branche','Dattes en branche','fruits','Autres fruits','#8A4A1E','datte',0,null],['datte-paquet','Dattes en paquet de 1 kg','fruits','Autres fruits','#8A4A1E','dattepaquet',1,null],
+  ['poivron-salade-rouge','Poivron salade rouge','legumes','Légumes-fruits','#D93A2B','poivronsalade',0,null],['poivron-salade-vert','Poivron salade vert','legumes','Légumes-fruits','#3F8A3A','poivronsalade',0,null],
+  ['poivron-rouge','Poivron rouge','legumes','Légumes-fruits','#D93A2B','poivron',0,180],['poivron-vert','Poivron vert','legumes','Légumes-fruits','#3F8A3A','poivron',0,180],
+  ['piment-vert','Piment fort vert','legumes','Légumes-fruits','#3F8A3A','piment',0,null],['piment-rouge','Piment fort rouge','legumes','Légumes-fruits','#D0281E','piment',0,null],
+  ['tomate-ronde','Tomate ronde','legumes','Légumes-fruits','#E2412E','tomate',0,120],['tomate-roma','Tomate Roma','legumes','Légumes-fruits','#D8362A','tomateroma',0,null],
+  ['pdt','Pomme de terre','legumes','Racines et tubercules','#C9A26B','pdt',0,180],['oignon-rouge','Oignon rouge','legumes','Bulbes','#8E2F4F','oignon',0,150],['oignon-jaune','Oignon jaune','legumes','Bulbes','#C99A5B','oignon',0,150],['oignon-blanc','Oignon blanc','legumes','Bulbes','#E8E0CC','oignon',0,150],
+  ['carotte','Carotte','legumes','Racines et tubercules','#EE7A1F','carotte',0,100],['courgette','Courgette','legumes','Légumes-fruits','#3E7D32','courgette',0,250],['aubergine','Aubergine','legumes','Légumes-fruits','#4B2C5E','aubergine',0,300],
+  ['concombre','Concombre','legumes','Légumes-fruits','#2F6B3A','concombre',0,350],['mini-concombre','Mini concombre','legumes','Légumes-fruits','#3E7D32','miniconcombre',0,null],['concombre-long','Concombre long','legumes','Légumes-fruits','#2F6B3A','concombrelong',0,null],
+  ['ail','Ail (la tête)','legumes','Bulbes','#EDE3CF','ail',1,null],
+].map(([id,name,cat,sub,color,shape,piece,pw],i)=>({id,name,cat,sub,origin:'',pk:null,pp:null,pw,unit:piece?'piece':'kg',color,shape,visible:true,order:i}));
 const DEFAULT_BASKETS = [
   {id:'f1',cat:'fruits',size:'Petit',kg:3,pc:1200},{id:'f2',cat:'fruits',size:'Moyen',kg:5,pc:1800},
   {id:'f3',cat:'fruits',size:'Grand',kg:7,pc:2500},{id:'f4',cat:'fruits',size:'Famille',kg:10,pc:3400},
@@ -638,10 +658,20 @@ function shape(p,w=96){
     haricot:`${sh(30)}${[[0,'#4E9A3A'],[8,'#5FAE45'],[16,'#3F8A32']].map(([d,col])=>`<path d="M${16+d} ${34+d}C36 ${60+d} 60 ${70+d} 84 ${60+d}" stroke="${col}" stroke-width="7" stroke-linecap="round" fill="none"/>`).join('')}`,
     champignon:`${sh(26)}<path d="M40 56L38 84C38 88 62 88 62 84L60 56Z" fill="#F3EAD8"/><path d="M14 58C14 36 32 24 50 24C68 24 86 36 86 58C86 62 14 62 14 58Z" fill="${F}"/>${dots([[34,42],[54,36],[66,46],[44,50]],'rgba(255,255,255,.35)',3)}`,
     patatedouce:`${sh(30)}<path d="M12 62C10 52 22 42 40 40C60 38 82 42 88 52C92 60 82 70 62 74C40 78 16 74 12 62Z" fill="${F}"/><g stroke="${D}" stroke-width="1.3" opacity=".4" fill="none"><path d="M30 50q4 10 0 20M54 44q4 12 0 26M74 50q3 8 0 16"/></g>${hi(34,50,9,3.5,-8)}`,
+    kaki:`${sh(28)}<path d="M50 36C70 36 82 48 82 63C82 79 68 88 50 88C32 88 18 79 18 63C18 48 30 36 50 36Z" fill="${F}"/><path d="M50 40C46 31 35 31 30 35C37 37 41 40 43 43C37 45 34 51 36 54C41 49 46 47 50 46C54 47 59 49 64 54C66 51 63 45 57 43C59 40 63 37 70 35C65 31 54 31 50 40Z" fill="#6E7B34"/><path d="M50 40v-9" stroke="#5A4A2A" stroke-width="3" stroke-linecap="round"/>${hi(34,56)}`,
+    orangefeuilles:`${round(26,66)}${dots([[40,58],[56,54],[62,70],[46,76],[34,68],[52,64],[66,60]],'rgba(120,50,0,.25)',.9)}<path d="M50 40q1-6 4-10" stroke="#6B4423" stroke-width="3" fill="none" stroke-linecap="round"/>${leaf(54,31,-12,1.3)}${leaf(52,33,192,1.15)}${hi(38,58)}`,
+    tomateroma:`${sh(20)}<path d="M50 30C64 30 72 46 72 62C72 80 62 90 50 90C38 90 28 80 28 62C28 46 36 30 50 30Z" fill="${F}"/><path d="M50 33L40 27L44 35L34 37L46 39L50 45L54 39L66 37L56 35L60 27Z" fill="${LF}"/><path d="M50 33v-7" stroke="#2E7A34" stroke-width="3" stroke-linecap="round"/>${hi(40,52,5,9,-10)}`,
+    poivronsalade:`${sh(32)}<path d="M22 40C28 34 38 36 46 40C62 48 80 62 86 80C87 84 84 85 81 83C66 72 44 64 28 58C20 55 16 46 22 40Z" fill="${F}"/><path d="M34 46C50 54 66 64 78 76" stroke="#fff" stroke-width="3" opacity=".35" fill="none" stroke-linecap="round"/><path d="M19 41C15 36 13 31 14 25" stroke="#2E7A34" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M17 43C20 36 29 35 32 40C28 45 21 47 17 43Z" fill="${LF}"/>`,
+    piment:`${sh(26)}<path d="M30 30C34 28 38 30 40 34C46 50 56 66 76 80C80 83 78 87 74 86C52 80 36 62 30 40C29 36 28 32 30 30Z" fill="${F}"/><path d="M36 42C42 58 52 70 66 78" stroke="#fff" stroke-width="2" opacity=".4" fill="none" stroke-linecap="round"/><path d="M30 31C26 26 25 20 27 14" stroke="#2E7A34" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M27 35C28 28 36 27 40 32C36 36 30 38 27 35Z" fill="${LF}"/>`,
+    miniconcombre:`${sh(30)}${[[42,54,-22],[58,72,-8]].map(([x,y,r])=>`<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-24" y="-9" width="48" height="18" rx="9" fill="${Y}"/><path d="M-16 -3H16" stroke="${L}" stroke-width="1.6" opacity=".55" stroke-linecap="round"/>${dots([[-12,2],[-2,3],[8,2],[16,-1]],L,1.1)}<path d="M-24 0h-3" stroke="#5E7A2E" stroke-width="3" stroke-linecap="round"/></g>`).join('')}`,
+    concombrelong:`${sh(38)}<g transform="translate(50 58) rotate(-30)"><rect x="-46" y="-8" width="92" height="16" rx="8" fill="${Y}"/><path d="M-38 -2.5H38" stroke="${L}" stroke-width="1.6" opacity=".55" stroke-linecap="round"/><path d="M-30 3H30" stroke="${D}" stroke-width="1.2" opacity=".35" stroke-linecap="round"/><path d="M-46 0h-3" stroke="#5E7A2E" stroke-width="3" stroke-linecap="round"/></g>`,
+    datte:`${sh(32)}<path d="M14 24C36 22 58 28 86 46" stroke="#C9953A" stroke-width="3.5" fill="none" stroke-linecap="round"/>${[[24,23,14],[34,23,26],[44,25,16],[54,28,30],[64,32,18],[74,37,28],[82,42,14]].map(([x,y,h],k)=>`<path d="M${x} ${y}L${x+(k%2?2:-2)} ${y+h}" stroke="#D9AE5A" stroke-width="1.6" fill="none"/><ellipse cx="${x+(k%2?2:-2)}" cy="${y+h+8}" rx="5.2" ry="8.5" fill="${F}"/><ellipse cx="${x+(k%2?2:-2)-1.8}" cy="${y+h+5}" rx="1.4" ry="3" fill="#fff" opacity=".35"/>`).join('')}`,
+    dattepaquet:`${sh(30)}<path d="M24 30H76L80 88H20Z" fill="#D8B98A"/><path d="M24 30H76L75 37H25Z" fill="#C4A170"/><text x="50" y="47" text-anchor="middle" font-size="8" font-weight="700" fill="#6B4A2A" font-family="system-ui,sans-serif">1 kg</text><rect x="30" y="52" width="40" height="28" rx="6" fill="#F8EEDC"/>${[[38,60],[50,59],[62,60],[44,71],[56,71]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="6.5" ry="4.5" fill="${F}"/>`).join('')}<path d="M24 30H76L80 88H20Z" fill="none" stroke="#B89466" stroke-width="1.2"/>`,
   };
   const generic={round:round(30)+leaf(52,29,-20)+hi(38,46),small:round(24,62)+hi(40,52),pear:art.poire,long:art.courgette,oval:`${sh(22)}<ellipse cx="50" cy="58" rx="24" ry="30" fill="${F}"/>${hi(40,46,5,8,-15)}`,
     berry:art.fraise,grape:art.raisin,tall:art.ananas,big:round(34,56)+hi(36,42,9,6),nut:`${sh(20)}<path d="M50 18c16 10 22 34 14 52-6 12-22 12-28 0-8-18-2-42 14-52z" fill="${F}"/>`,olive:`${sh(24)}<ellipse cx="38" cy="58" rx="13" ry="18" fill="${F}" transform="rotate(-20 38 58)"/><ellipse cx="62" cy="54" rx="13" ry="18" fill="${F}" transform="rotate(15 62 54)"/>`};
-  const body=art[p.id]||generic[p.shape]||generic.round;
+  art.kiwijaune=art.kiwi.replace(/#8CC63F/g,'#E3C93A').replace(/#A8D85A/g,'#F2DF72');
+  const body=art[p.id]||art[p.shape]||generic[p.shape]||generic.round;
   return `<svg viewBox="0 0 100 100" width="${w}" height="${w}" style="max-width:100%;height:auto" role="img" aria-label="${esc(p.name)} (illustration)">${defs}${body}</svg>`;
 }
 function crate(b,w=170){
@@ -681,7 +711,7 @@ V.accueil=()=>{
       <p class="lead">Choisissez chaque produit et la quantité qu'il vous faut, à 50 g près. Pas de panier imposé.</p>
       <div class="ctas"><a class="btn go" href="#produits">Composer mon panier</a><a class="btn ghost" href="#app">Voir l'application</a></div>
     </div>
-    <div class="hero-art">${['tomate','orange','banane','carotte','raisin','courgette','pomme','salade'].map(prod).filter(Boolean).map(p=>`<div style="--pc:${p.color}">${shape(p,64)}</div>`).join('')}</div>
+    <div class="hero-art">${['tomate-ronde','tomate','orange-table','orange','banane','carotte','kaki-pomme','raisin','courgette','pomme-golden','pomme','poivron-rouge','salade'].map(prod).filter(Boolean).slice(0,8).map(p=>`<div style="--pc:${p.color}">${shape(p,64)}</div>`).join('')}</div>
   </div>
   <div class="block">
     <div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap"><h2>${hl.length?'En ce moment chez FRUWA':'Achetez produit par produit'}</h2><a href="#produits">Les ${visibleProducts().length} produits →</a></div>
@@ -1197,6 +1227,8 @@ function adAvis(){
 function adProduits(){
   return `<p class="small muted">Les prix d'achat sont rangés à part : seuls les administrateurs les voient, jamais les clients. Prix de vente : exemples. Origines : à saisir d'après vos fournisseurs.</p>
     <p class="small"><b>Au poids et à la pièce :</b> le client peut choisir dès qu'un produit est vendu des deux façons. À la pièce, deux possibilités : un <b>prix fixe</b> (« Vente €/pièce »), ou, si cette case est vide, une <b>pièce pesée</b> : le client voit un prix estimé (prix au kilo × poids moyen) et le livreur pèse à la livraison ; le client paie le poids réel. Les poids moyens sont des estimations, à corriger selon tes produits. Vide le poids moyen pour ne pas proposer un produit à la pièce.${(()=>{const n=S.products.filter(p=>!hasPc(p)).length, k=S.products.filter(p=>!hasKg(p)).length; return (n?` <span class="todo">${n} produit${n>1?'s':''} sans prix à la pièce</span>`:'')+(k?` <span class="todo">${k} produit${k>1?'s':''} sans prix au kilo</span>`:'')})()}</p>
+    <div class="panel"><h3>Nouveau catalogue FRUWA (39 produits dessinés)</h3><p class="small">Remplace <b>tous</b> les produits actuels par votre nouvelle liste (pommes Golden, Fuji, Royal Gala, poires, kakis, dattes…), avec leurs dessins. Les nouveaux produits n'ont <b>aucun prix</b> : ils restent cachés aux clients jusqu'à ce que vous saisissiez leur prix ci-dessous. Les commandes déjà passées ne changent pas.</p>
+      <button class="btn ${S.confirmCat?'danger':'ghost'} sm" type="button" data-act="catnew">${S.confirmCat?'Confirmer : supprimer les produits actuels et installer les 39':'Installer le nouveau catalogue'}</button>${S.confirmCat?' <button class="link small" type="button" data-act="catnewno">Annuler</button>':''}</div>
     <datalist id="sublist">${[...new Set(Object.values(SUB).concat(S.products.map(p=>p.sub).filter(Boolean)))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <form class="panel" data-form="addProd" novalidate><h3>Ajouter un produit</h3><div class="grid3">
       <label class="f" for="np-name">Nom<input type="text" id="np-name" name="name" placeholder="Ex. Navets"></label>
@@ -1664,7 +1696,7 @@ const proLink=`<button class="link small" data-act="a-tab" data-id="pro" style="
 AV.gate=()=>`<div style="text-align:center;display:grid;gap:6px;padding-top:18px">
     <div class="ap-logo" style="font-size:2.4rem">FRU<span>WA</span><small class="bw"><i>by</i> BW</small></div>
     <p class="muted">La fraîcheur chez vous.</p>
-    <div style="display:flex;justify-content:center;gap:6px;margin-block:6px">${['tomate','orange','banane','salade'].map(prod).filter(Boolean).map(p=>`<span style="width:52px;height:52px;border-radius:14px;background:var(--soft);display:grid;place-items:center">${shape(p,38)}</span>`).join('')}</div>
+    <div style="display:flex;justify-content:center;gap:6px;margin-block:6px">${['tomate-ronde','tomate','orange-table','orange','banane','kaki-pomme','salade'].map(prod).filter(Boolean).slice(0,4).map(p=>`<span style="width:52px;height:52px;border-radius:14px;background:var(--soft);display:grid;place-items:center">${shape(p,38)}</span>`).join('')}</div>
     <p style="font-weight:600">Connectez-vous ou créez votre compte pour commander vos fruits et légumes.</p>
   </div>
   ${authForms('ap-')}
@@ -1866,6 +1898,12 @@ document.addEventListener('click',async e=>{
     case 'bordGo': { const [t,d]=String(id).split('|'); if(!['achats','tournee'].includes(t)) return; S.adminTab=t; S.adDay=d; break }
     case 'adminTab': S.adminTab=id; S.confirmDel=null; break;
     case 'exportFw': copy([['N°','Date','Client','Type','Fruwies','Solde après','Commande','Motif','Par'],...S.ledger.map(t=>[t.id,t.date,acct(t.acc)?.name,t.type,t.delta,t.after,t.order||'',t.reason,t.by])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'Historique copié (CSV)'); return;
+    case 'catnewno': S.confirmCat=false; render(true); return;
+    case 'catnew': { if(!S.confirmCat){ S.confirmCat=true; render(true); return }
+      S.confirmCat=false; const before=S.products; S.products=JSON.parse(JSON.stringify(NOUVEAU_CATALOGUE)); S.cart.p={}; render(true);
+      const ok=(typeof CL!=='undefined'&&CL.on)?await cloudShopPush('products'):(save(),true);
+      if(ok) toast('Nouveau catalogue installé : saisissez les prix pour afficher les produits'); else { S.products=before; render(true) }
+      return }
     case 'pdel': if(S.confirmDel===id){ S.confirmDel=null; const p=prod(id); S.products=S.products.filter(x=>x.id!==id); delete S.cart.p[id]; delete S.cart.p[id+PC]; render(true); if(await deleteDoc('products/'+id)) toast(`${p.name} supprimé`); save(); return } S.confirmDel=id; break;
     case 'promoDel': if(S.confirmDel==='promo:'+id){ S.confirmDel=null; S.promos=S.promos.filter(x=>x.code!==id); render(true); if(await deleteDoc('promos/'+id)) toast(`Code ${id} supprimé`); save(); return } S.confirmDel='promo:'+id; break;
     case 'zoneDel': { if(S.confirmDel!=='zone:'+id){ S.confirmDel='zone:'+id; break } S.confirmDel=null; S.settings.zones=S.settings.zones.filter(z=>z.name!==id); applySettings(); render(true); if(await saveSettings()) toast(`${id} supprimée des zones de livraison`); save(); return }
