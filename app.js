@@ -140,7 +140,7 @@ async function writeDoc(path,data){
   catch(e){ toast(e.code==='invalid_argument'?'Modification refusée : réservée à l\'administrateur.':'Enregistrement impossible, réessayez.'); return false }
 }
 async function deleteDoc(path){ if(typeof CL!=='undefined'&&CL.on) return cloudShopPush(path); if(!SH.db){ save(); return true } try{ await SH.db.doc(path).delete(); return true }catch(e){ toast('Suppression impossible.'); return false } }
-const cleanProduct=p=>({name:p.name,cat:p.cat,unit:p.unit==='piece'?'piece':'kg',sub:p.sub||'',origin:p.origin||'',pk:p.pk>0?p.pk:null,pp:p.pp>0?p.pp:null,pw:p.pw>0?Math.round(p.pw):null,img:okImg(p.img)?p.img:null,color:p.color||'#9AA59C',shape:p.shape||'round',visible:p.visible!==false,out:!!p.out,dayMax:p.dayMax>0?Math.round(p.dayMax):null,featured:!!p.featured,order:p.order??999});
+const cleanProduct=p=>({name:p.name,cat:p.cat,unit:p.unit==='piece'?'piece':'kg',sub:p.sub||'',origin:p.origin||'',pk:p.pk>0?p.pk:null,pp:p.pp>0?p.pp:null,pw:p.pw>0?Math.round(p.pw):null,img:okImg(p.img)?p.img:null,color:p.color||'#9AA59C',shape:p.shape||'round',visible:p.visible!==false,out:!!p.out,dayMax:p.dayMax>0?Math.round(p.dayMax):null,featured:!!p.featured,tmp:!!p.tmp,order:p.order??999});
 /* Photos produits : recadrées en carré, réduites (800 px en ligne, 360 px en démo) et compressées en JPEG */
 function squareJpeg(file,size,q){ return new Promise((res,rej)=>{ const u=URL.createObjectURL(file), im=new Image();
   im.onload=()=>{ try{ const s=Math.min(im.naturalWidth,im.naturalHeight), c=document.createElement('canvas'); c.width=c.height=Math.min(size,s); const x=c.getContext('2d');
@@ -1277,6 +1277,10 @@ function adAvis(){
 function adProduits(){
   return `<p class="small muted">Les prix d'achat sont rangés à part : seuls les administrateurs les voient, jamais les clients. Prix de vente : exemples. Origines : à saisir d'après vos fournisseurs.</p>
     <p class="small"><b>Au poids et à la pièce :</b> le client peut choisir dès qu'un produit est vendu des deux façons. À la pièce, deux possibilités : un <b>prix fixe</b> (« Vente €/pièce »), ou, si cette case est vide, une <b>pièce pesée</b> : le client voit un prix estimé (prix au kilo × poids moyen) et le livreur pèse à la livraison ; le client paie le poids réel. Les poids moyens sont des estimations, à corriger selon tes produits. Vide le poids moyen pour ne pas proposer un produit à la pièce.${(()=>{const n=S.products.filter(p=>!hasPc(p)).length, k=S.products.filter(p=>!hasKg(p)).length; return (n?` <span class="todo">${n} produit${n>1?'s':''} sans prix à la pièce</span>`:'')+(k?` <span class="todo">${k} produit${k>1?'s':''} sans prix au kilo</span>`:'')})()}</p>
+    ${(()=>{ const nop=S.products.filter(x=>modesOf(x).length===0), tmp=S.products.filter(x=>x.tmp);
+      return (nop.length?`<div class="panel"><h3>${nop.length} produit${nop.length>1?'s':''} sans prix (cachés aux clients)</h3><p class="small">Met un prix provisoire pour les afficher tout de suite : <b>2,00 €/kg</b> au kilo, <b>1,00 €</b> à la pièce. Chaque produit est marqué « prix provisoire » jusqu'à ce que vous changiez son prix. Pensez à mettre les vrais prix avant le lancement.</p>
+        <button class="btn ghost sm" type="button" data-act="tmpPrices">Mettre des prix provisoires</button></div>`:'')
+      +(tmp.length?`<div class="panel"><p class="small"><span class="pill off">${tmp.length} prix provisoire${tmp.length>1?'s':''}</span> à remplacer par les vrais prix : ${tmp.map(x=>esc(x.name)).join(', ')}.</p></div>`:'') })()}
     ${(()=>{ const ids=new Set(S.products.map(x=>x.id)), miss=NOUVEAU_CATALOGUE.filter(x=>!ids.has(x.id)), inst=NOUVEAU_CATALOGUE.some(x=>ids.has(x.id));
       if(inst&&!miss.length) return '';
       if(inst) return `<div class="panel"><h3>Nouveaux produits à ajouter (${miss.length})</h3><p class="small">${miss.map(x=>esc(x.name)).join(', ')}. Vos produits et vos prix actuels ne changent pas. Sans prix, ces produits restent cachés aux clients.</p>
@@ -1298,7 +1302,7 @@ function adProduits(){
     </div><div class="err" data-err aria-live="polite"></div><button class="btn green sm" type="submit" style="justify-self:start">Ajouter le produit</button></form>
     <div class="tablewrap"><table><thead><tr><th>Produit</th><th>Photo</th><th>Catalogue</th><th>Sous-catégorie</th><th>Origine</th><th>Achat €/kg</th><th>Vente €/kg</th><th>Achat €/pièce</th><th>Vente €/pièce</th><th>Poids moyen d'une pièce (g)</th><th>Marge brute</th><th>Affiché d'abord</th><th>Visible</th><th>Épuisé</th><th>Max par jour de livraison</th><th>En avant</th><th></th></tr></thead><tbody>
     ${S.products.map(p=>{const buy=S.costs[p.id], buyp=S.costs[p.id+PC], money=c=>c!=null?(c/100).toFixed(2):'', mg=(sell,b,u)=>sell>0&&b!=null?`${eur(sell-b)}/${u} · ${Math.round((sell-b)/sell*100)} %`:'';
-      const marg=[mg(p.pk,buy,'kg'),mg(p.pp,buyp,'pièce')].filter(Boolean).join('<br>');return `<tr><td>${esc(p.name)}</td>
+      const marg=[mg(p.pk,buy,'kg'),mg(p.pp,buyp,'pièce')].filter(Boolean).join('<br>');return `<tr><td>${esc(p.name)}${p.tmp?'<br><span class="pill off">prix provisoire</span>':''}</td>
       <td><div class="adm-photo"><span class="th">${pic(p,36)}</span><label class="btn ghost sm" for="img-${p.id}">${S.imgBusy===p.id?'Envoi…':okImg(p.img)?'Changer':'Ajouter une photo'}<input type="file" id="img-${p.id}" accept="image/*" data-act="pimg" data-id="${p.id}" hidden ${S.imgBusy?'disabled':''}></label>${okImg(p.img)?`<button class="link small danger" type="button" data-act="pimgdel" data-id="${p.id}">Retirer</button>`:''}</div></td>
       <td><select id="cat-${p.id}" data-act="pcat" data-id="${p.id}" aria-label="Catégorie ${esc(p.name)}">${cats().map(c=>`<option value="${c.id}" ${c.id===p.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select></td>
       <td><input type="text" list="sublist" id="sub-${p.id}" data-act="psub" data-id="${p.id}" value="${esc(p.sub)}" style="width:170px" aria-label="Sous-catégorie ${esc(p.name)}"></td>
@@ -1959,6 +1963,11 @@ document.addEventListener('click',async e=>{
     case 'bordGo': { const [t,d]=String(id).split('|'); if(!['achats','tournee'].includes(t)) return; S.adminTab=t; S.adDay=d; break }
     case 'adminTab': S.adminTab=id; S.confirmDel=null; break;
     case 'exportFw': copy([['N°','Date','Client','Type','Fruwies','Solde après','Commande','Motif','Par'],...S.ledger.map(t=>[t.id,t.date,acct(t.acc)?.name,t.type,t.delta,t.after,t.order||'',t.reason,t.by])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'Historique copié (CSV)'); return;
+    case 'tmpPrices': { const before=S.products.map(x=>({...x})); let n=0;
+      S.products.forEach(x=>{ if(modesOf(x).length) return; if(x.unit==='piece') x.pp=100; else x.pk=200; x.tmp=true; n++ });
+      if(!n) return; render(true);
+      if((typeof CL!=='undefined'&&CL.on)?await cloudShopPush('products'):true){ save(); toast(`${n} prix provisoires mis : les produits sont visibles`) } else { S.products=before; render(true) }
+      return }
     case 'catadd': { const ids=new Set(S.products.map(x=>x.id)), miss=NOUVEAU_CATALOGUE.filter(x=>!ids.has(x.id)); if(!miss.length) return;
       const before=S.products, top=Math.max(0,...S.products.map(x=>+x.order||0)); S.products=S.products.concat(JSON.parse(JSON.stringify(miss)).map((x,i)=>({...x,order:top+1+i}))); render(true);
       const ok=(typeof CL!=='undefined'&&CL.on)?await cloudShopPush('products'):(save(),true);
@@ -2048,7 +2057,7 @@ document.addEventListener('change',async e=>{
     case 'porigin': p.origin=a.value.trim(); return prodWrite('Origine mise à jour');
     case 'ppw': { const v=a.value.trim()===''?null:Math.round(parseFloat(a.value.replace(',','.'))); if(v!=null&&!(v>0)){ toast('Poids invalide'); render(true); return } p.pw=v; if(!modesOf(p).includes(p.unit)) p.unit=modesOf(p)[0]||'kg';
       return prodWrite(v?`${p.name} : ≈ ${v} g la pièce${p.pp>0?'':' (prix à la pièce estimé, pesé à la livraison)'}`:`${p.name} : poids moyen retiré`) }
-    case 'ppk': case 'ppp': { const pc=a.dataset.act==='ppp', f=pc?'pp':'pk', other=pc?'pk':'pp', lbl=pc?'pièce':'kg';
+    case 'ppk': case 'ppp': { const pc=a.dataset.act==='ppp', f=pc?'pp':'pk', other=pc?'pk':'pp', lbl=pc?'pièce':'kg'; p.tmp=false;
       if(a.value.trim()===''){ if(!(p[other]>0)){ toast('Il faut au moins un prix : au kilo ou à la pièce.'); render(true); return } p[f]=null; if(!modesOf(p).includes(p.unit)) p.unit=modesOf(p)[0]; return prodWrite(`${p.name} : plus vendu ${pc?'à la pièce':'au poids'}`) }
       const v=Math.round(parseFloat(a.value.replace(',','.'))*100); if(!(v>0)){ toast('Prix invalide'); render(true); return } p[f]=v; return prodWrite(`Prix mis à jour : ${eur(v)}/${lbl}, partout`) }
     case 'pimg': { const file=a.files&&a.files[0]; a.value=''; if(!file) return; if(!/^image\//.test(file.type||'image/')){ toast('Choisissez une image.'); return }

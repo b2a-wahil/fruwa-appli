@@ -47,6 +47,16 @@ const cookie=async p=>{ const c=p.locator("text=J'ai compris").first(); if(await
   ok(d2.products.length===d.products.length&&d2.products.some(x=>x.id==='poireau'),'le produit manquant (Poireau) est ajouté');
   ok(d2.products.find(x=>x.id==='pomme-golden').pk===290,'le prix déjà saisi (Pomme Golden) est gardé');
   ok(!(await p.isVisible('#apView [data-act=catadd]')),'tout est installé : le bouton disparaît');
+  // prix provisoires
+  await p.click('#apView [data-act=tmpPrices]'); await p.waitForTimeout(900);
+  const d3=(await q('select data from public.shop where id=1'))[0].data, tp=d3.products.filter(x=>x.tmp);
+  ok(d3.products.every(x=>x.pk>0||x.pp>0)&&tp.length===d3.products.length-1,'prix provisoires : tous les produits ont un prix ('+tp.length+' provisoires, Pomme Golden gardée)');
+  ok(d3.products.find(x=>x.id==='pomme-golden').pk===290&&d3.products.find(x=>x.id==='poireau').pk===200&&d3.products.find(x=>x.id==='ail').pp===100,'2,00 €/kg au kilo, 1,00 € à la pièce, vrai prix gardé');
+  ok(await p.evaluate(()=>visibleProducts().length===S.products.filter(x=>catActive(x.cat)).length&&visibleProducts().length>20),'tous les produits (catégories actives) sont visibles par les clients');
+  ok(await p.isVisible('#apView >> text=prix provisoire')&&!(await p.isVisible('#apView [data-act=tmpPrices]')),'« prix provisoire » affiché, le bouton disparaît');
+  await p.fill('#pk-poireau','3,50'); await p.press('#pk-poireau','Tab'); await p.waitForTimeout(900);
+  const pr=(await q('select data from public.shop where id=1'))[0].data.products.find(x=>x.id==='poireau');
+  ok(pr.pk===350&&!pr.tmp,'vrai prix saisi : le produit n\'est plus « provisoire »');
   ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));
   await b.close(); await pool.end(); console.log(fails?`== ${fails} ÉCHEC(S) ==`:'== Nouveau catalogue : tests passés =='); process.exit(fails?1:0);
 })();
