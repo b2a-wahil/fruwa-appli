@@ -50,6 +50,11 @@ const cookie=async p=>{ const c=p.locator("text=J'ai compris").first(); if(await
   await q(`insert into public.orders(user_id,status,data) values ($1,'En attente','{}')`,[U]);
   ok((await q('select max(id)::int m from public.orders'))[0].m===1,'la numérotation repart de F-1001');
   ok((await q('select count(*)::int n from auth.users'))[0].n===2,'les comptes clients sont gardés');
+  // annonce sur l'accueil
+  await p.fill('#an-txt','Lancement lundi 11 janvier : premières livraisons !'); await p.click('#apView [data-act=announceSave]'); await p.waitForTimeout(700);
+  ok((await q('select data from public.shop where id=1'))[0].data.settings.announce==='Lancement lundi 11 janvier : premières livraisons !','annonce enregistrée en ligne');
+  await p.evaluate(()=>{ S.staffSession=null; AP().tab='home'; render(true) }); await p.waitForTimeout(300);
+  ok(/Lancement lundi 11 janvier/.test(await p.textContent('#apView .ap-announce').catch(()=>'')),'annonce affichée en haut de l\'accueil');
   ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));
   await b.close(); await pool.end(); console.log(fails?`== ${fails} ÉCHEC(S) ==`:'== Remise à zéro : tests passés =='); process.exit(fails?1:0);
 })();

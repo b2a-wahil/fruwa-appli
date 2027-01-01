@@ -1380,7 +1380,10 @@ function adPaniers(){
 }
 function adReglages(){
   const s=S.settings;
-  return `<div class="panel"><h3>Remise à zéro avant le lancement</h3><p class="small">Efface <b>toutes</b> les commandes (${S.orders.length}), leurs avis et leurs codes, et le chiffre d'affaires qui va avec. Les numéros repartent à F-1001. Les clients, produits et réglages ne changent pas. À utiliser pour les commandes de test, <b>avant</b> le lancement : les vraies ventes doivent être gardées 10 ans.</p>
+  return `<div class="panel"><h3>Annonce sur l'accueil de l'appli</h3><p class="small">Un message affiché en haut de l'accueil, pour tous les clients (lancement, fermeture exceptionnelle, nouveauté…). Laissez vide pour ne rien afficher.</p>
+    <label class="f" for="an-txt">Message (160 caractères maximum)<input type="text" id="an-txt" maxlength="160" value="${esc(s.announce||'')}" placeholder="Ex. Lancement lundi 11 janvier : premières livraisons !"></label>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn green sm" type="button" data-act="announceSave">Afficher</button>${s.announce?'<button class="btn ghost sm" type="button" data-act="announceOff">Retirer l\'annonce</button>':''}</div></div>
+  <div class="panel"><h3>Remise à zéro avant le lancement</h3><p class="small">Efface <b>toutes</b> les commandes (${S.orders.length}), leurs avis et leurs codes, et le chiffre d'affaires qui va avec. Les numéros repartent à F-1001. Les clients, produits et réglages ne changent pas. À utiliser pour les commandes de test, <b>avant</b> le lancement : les vraies ventes doivent être gardées 10 ans.</p>
     <label class="f" for="rz-ok">Pour confirmer, tapez EFFACER<input type="text" id="rz-ok" autocomplete="off" autocapitalize="characters"></label>
     <button class="btn danger sm" type="button" data-act="resetOrders" ${S.rzBusy?'disabled':''}>${S.rzBusy?'Effacement…':'Effacer toutes les commandes'}</button></div>
   <form class="panel" data-form="settings" novalidate><h3>Règles de commande</h3>
@@ -1666,6 +1669,7 @@ const AP=()=>S.app||(S.app={tab:'home',cat:'fruits',sub:'',q:'',sheet:null,pick:
 const AV={};
 AV.home=()=>{ const a=me(), d=openDates()[0]||deliveryDates()[0], fav=a&&S.fav[a.id];
   return `<div class="ap-awning" aria-hidden="true"></div><div class="ap-top"><div><div class="ap-logo">FRU<span>WA</span><small class="bw"><i>by</i> BW</small></div><div class="ap-hand">${a?'Bonjour '+esc(a.name.split(' ')[0])+' !':'La fraîcheur chez vous.'}</div></div></div>
+  ${S.settings.announce?`<div class="ap-announce" role="status">📣 ${esc(S.settings.announce)}</div>`:''}
   <div class="ap-banner ${S.settings.open?'':'closed'}">${S.settings.open?`Commandez avant <b>${CUTOFF_H}h</b><br>Livré ${fmtDate(d)}`:'Commandes fermées pour le moment.'}</div>
   <button class="ap-search" data-act="a-tab" data-id="shop">${aicon('search',18)} Rechercher un fruit ou un légume</button>
   <div class="ap-tiles">${activeCats().map(c=>{const p=visibleProducts().find(x=>x.cat===c.id);return `<button class="ap-tile" data-act="a-cat" data-id="${c.id}">${p?shape(p,48):''}${esc(c.name)}</button>`}).join('')}<button class="ap-tile" data-act="a-tab" data-id="fruwies"><svg viewBox="0 0 100 100" width="34" height="34" aria-hidden="true"><circle cx="50" cy="54" r="30" fill="var(--orange)"/><path d="M50 24c4-9 12-12 19-11-2 8-9 13-19 11z" fill="#3E8E41"/></svg>Fruwies</button></div>
@@ -1950,6 +1954,9 @@ document.addEventListener('click',async e=>{
       const ok=(typeof CL!=='undefined'&&CL.on)?await cloudShopPush('products'):(save(),true);
       if(ok) toast(`${miss.length} produits ajoutés : saisissez leur prix pour les afficher`); else { S.products=before; render(true) }
       return }
+    case 'announceSave': case 'announceOff': { const old=S.settings.announce||''; S.settings.announce=a.dataset.act==='announceOff'?'':String(document.getElementById('an-txt')?.value||'').replace(/\s+/g,' ').trim().slice(0,160); render(true);
+      if(await writeDoc('settings/main',S.settings)) toast(S.settings.announce?'Annonce affichée sur l\'accueil':'Annonce retirée'); else { S.settings.announce=old; render(true) }
+      return }
     case 'caResetNo': S.confirmCa=false; render(true); return;
     case 'caReset': { if(!S.confirmCa){ S.confirmCa=true; render(true); return }
       S.confirmCa=false; const old=S.settings.caFrom; S.settings.caFrom=new Date().toISOString(); render(true);
@@ -2223,9 +2230,9 @@ document.addEventListener('submit',async e=>{
 var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:null,shopAt:null,shopBusy:false};
 /* Produits, catalogues, codes promo et réglages : une seule fiche en ligne (table shop), lue par tous,
    modifiée seulement par l'administrateur. Les prix d'achat sont à part (table shop_private, admin seulement). */
-function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings, caFrom=/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(S.settings.caFrom||'')?S.settings.caFrom:null;
+function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings, caFrom=/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(S.settings.caFrom||'')?S.settings.caFrom:null, announce=String(S.settings.announce||'').replace(/\s+/g,' ').trim().slice(0,160);
   return {products:S.products.map(p=>({...cleanProduct(p),id:p.id})),cats:S.cats.map(c=>({id:c.id,name:c.name,order:c.order??0,active:c.active!==false})),
-    promos:S.promos.map(x=>({...x})),settings:{deliveryDiscounts:cleanDD(S.settings.deliveryDiscounts),open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,caFrom,baskets:cleanBaskets(S.settings.baskets)}} }
+    promos:S.promos.map(x=>({...x})),settings:{deliveryDiscounts:cleanDD(S.settings.deliveryDiscounts),open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,caFrom,announce,baskets:cleanBaskets(S.settings.baskets)}} }
 function applyShop(d){
   if(Array.isArray(d.products)&&d.products.length) S.products=d.products.map(x=>({...x})).sort((a,b)=>(a.order??999)-(b.order??999));
   if(Array.isArray(d.cats)&&d.cats.length) S.cats=d.cats.map(x=>({...x}));
