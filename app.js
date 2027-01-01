@@ -1201,8 +1201,9 @@ function adTournee(){
 /* Tableau de bord : chiffres de l'activité, prochaines livraisons, stock limité, meilleures ventes */
 function adBord(){
   const now=new Date(), today=iso(now), d7=new Date(now); d7.setDate(d7.getDate()-6); const from7=iso(d7), month=today.slice(0,7);
-  const live=S.orders.filter(o=>o.status!=='Annulée'), rec=recettes();
-  const per=test=>{ const os=live.filter(o=>test(String(o.created||'').slice(0,10))), cash=rec.filter(r=>test(String(r.at).slice(0,10))).reduce((s,r)=>s+r.amount,0);
+  const caFrom=S.settings.caFrom||'', after=t=>!caFrom||String(t||'')>=caFrom;
+  const live=S.orders.filter(o=>o.status!=='Annulée'), rec=recettes().filter(r=>after(r.at)), liveCA=live.filter(o=>after(o.created));
+  const per=test=>{ const os=liveCA.filter(o=>test(String(o.created||'').slice(0,10))), cash=rec.filter(r=>test(String(r.at).slice(0,10))).reduce((s,r)=>s+r.amount,0);
     return {n:os.length,cash,avg:os.length?Math.round(os.reduce((s,o)=>s+(o.sub||0),0)/os.length):0} };
   const P=[['Aujourd\'hui',per(k=>k===today)],['7 derniers jours',per(k=>k>=from7&&k<=today)],[cap(MONTHS[now.getMonth()])+' '+now.getFullYear(),per(k=>k.slice(0,7)===month)]];
   const todo=live.filter(o=>o.status==='En attente').length, prep=live.filter(o=>o.status==='À préparer').length, unpaid=live.filter(o=>o.status==='Livrée'&&o.payment!=='Confirmé').length;
@@ -1210,10 +1211,13 @@ function adBord(){
   const slotsLine=d=>{ const xs=slotsFor(d); return xs.length?xs.map(x=>`${slotTxt(slotKey(x))} : ${slotCount(d,slotKey(x))}${x.cap!=null?' / '+x.cap:''}`).join('<br>'):'<span class="muted">—</span>' };
   const lim=S.products.filter(p=>p.dayMax>0), ld=days.slice(0,3);
   const since=new Date(now); since.setDate(since.getDate()-29); const s30=iso(since), top={};
-  live.filter(o=>String(o.created||'').slice(0,10)>=s30).forEach(o=>(o.items||[]).forEach(it=>{ const t=top[it.id]||(top[it.id]={name:it.name,g:0,pc:0,c:0,n:0});
+  liveCA.filter(o=>String(o.created||'').slice(0,10)>=s30).forEach(o=>(o.items||[]).forEach(it=>{ const t=top[it.id]||(top[it.id]={name:it.name,g:0,pc:0,c:0,n:0});
     if(it.unit==='kg') t.g+=+it.q||0; else t.pc+=+it.q||0; t.c+=+it.c||0; t.n++ }));
   const best=Object.values(top).sort((a,b)=>b.c-a.c).slice(0,10), maxC=best[0]?.c||1;
+  const caTxt=caFrom?new Date(caFrom).toLocaleString('fr-FR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   return `<p class="small muted">Vue d'ensemble de l'activité. « Encaissé » vient du livre des recettes (livraisons encaissées) ; « Commandes » compte les commandes reçues, hors annulées.</p>
+  <div class="panel"><p class="small">${caFrom?`Chiffres comptés depuis le <b>${caTxt}</b>.`:'Chiffres comptés depuis le début.'} Remettre à zéro ne supprime aucune commande et ne touche pas au livre des recettes.</p>
+    <button class="btn ${S.confirmCa?'danger':'ghost'} sm" type="button" data-act="caReset">${S.confirmCa?'Confirmer : repartir de 0 maintenant':'Remettre les chiffres à zéro'}</button>${S.confirmCa?' <button class="link small" type="button" data-act="caResetNo">Annuler</button>':''}${caFrom&&!S.confirmCa?' <button class="link small" type="button" data-act="caAll">Revoir les chiffres depuis le début</button>':''}</div>
   <div class="bord-per">${P.map(([l,x])=>`<div class="panel"><h3>${l}</h3><div class="kpis k3"><div><span class="muted small">Encaissé</span><b class="num">${eur(x.cash)}</b></div><div><span class="muted small">Commandes</span><b class="num">${x.n}</b></div><div><span class="muted small">Panier moyen</span><b class="num">${x.n?eur(x.avg):'—'}</b></div></div></div>`).join('')}</div>
   ${todo||prep||unpaid?`<div class="panel"><h3>À faire</h3>${todo?`<p>📥 <b>${todo}</b> commande${todo>1?'s':''} en attente <button class="link small" data-act="adminTab" data-id="commandes">Voir</button></p>`:''}${prep?`<p>🧺 <b>${prep}</b> commande${prep>1?'s':''} à préparer</p>`:''}${unpaid?`<p>💶 <b>${unpaid}</b> livraison${unpaid>1?'s':''} pas encore encaissée${unpaid>1?'s':''}</p>`:''}</div>`:''}
   <h2>Prochaines livraisons</h2>
@@ -1376,7 +1380,10 @@ function adPaniers(){
 }
 function adReglages(){
   const s=S.settings;
-  return `<form class="panel" data-form="settings" novalidate><h3>Règles de commande</h3>
+  return `<div class="panel"><h3>Remise à zéro avant le lancement</h3><p class="small">Efface <b>toutes</b> les commandes (${S.orders.length}), leurs avis et leurs codes, et le chiffre d'affaires qui va avec. Les numéros repartent à F-1001. Les clients, produits et réglages ne changent pas. À utiliser pour les commandes de test, <b>avant</b> le lancement : les vraies ventes doivent être gardées 10 ans.</p>
+    <label class="f" for="rz-ok">Pour confirmer, tapez EFFACER<input type="text" id="rz-ok" autocomplete="off" autocapitalize="characters"></label>
+    <button class="btn danger sm" type="button" data-act="resetOrders" ${S.rzBusy?'disabled':''}>${S.rzBusy?'Effacement…':'Effacer toutes les commandes'}</button></div>
+  <form class="panel" data-form="settings" novalidate><h3>Règles de commande</h3>
     <div class="grid4">
       <label class="f" for="st-min">Commande minimum (€, 0 = aucun)<input type="text" inputmode="decimal" id="st-min" name="minOrder" step="0.5" min="0" value="${s.minOrder/100}"></label>
       <label class="f" for="st-free">Livraison offerte dès (€, 0 = jamais)<input type="text" inputmode="decimal" id="st-free" name="freeFrom" step="0.5" min="0" value="${s.freeFrom/100}"></label>
@@ -1943,6 +1950,19 @@ document.addEventListener('click',async e=>{
       const ok=(typeof CL!=='undefined'&&CL.on)?await cloudShopPush('products'):(save(),true);
       if(ok) toast(`${miss.length} produits ajoutés : saisissez leur prix pour les afficher`); else { S.products=before; render(true) }
       return }
+    case 'caResetNo': S.confirmCa=false; render(true); return;
+    case 'caReset': { if(!S.confirmCa){ S.confirmCa=true; render(true); return }
+      S.confirmCa=false; const old=S.settings.caFrom; S.settings.caFrom=new Date().toISOString(); render(true);
+      if(await writeDoc('settings/main',S.settings)) toast('Chiffres remis à zéro : les commandes sont gardées'); else { S.settings.caFrom=old; render(true) }
+      return }
+    case 'caAll': { const old=S.settings.caFrom; S.settings.caFrom=null; render(true); if(!(await writeDoc('settings/main',S.settings))){ S.settings.caFrom=old; render(true) } return }
+    case 'resetOrders': { const v=(document.getElementById('rz-ok')?.value||'').trim().toUpperCase(); if(v!=='EFFACER'){ toast('Tapez EFFACER pour confirmer.'); return }
+      S.rzBusy=true; render(true);
+      try{
+        if(typeof CL!=='undefined'&&CL.on){ const {data,error}=await CL.sb.rpc('admin_reset_orders',{confirm:'EFFACER'}); if(error) throw error; S.orders=[]; S.rzTxt=''; toast(`${data} commande${data>1?'s':''} effacée${data>1?'s':''}`); await cloudPull() }
+        else { const n=S.orders.length; S.orders=[]; S.rzTxt=''; save(); toast(`${n} commande${n>1?'s':''} effacée${n>1?'s':''}`) }
+      }catch(e){ toast(/admin_reset_orders|function/i.test(e.message||'')?'Fichier 19-remise-a-zero.sql pas encore installé dans Supabase.':cloudErr(e)) }
+      S.rzBusy=false; render(true); return }
     case 'catnewno': S.confirmCat=false; render(true); return;
     case 'catnew': { if(!S.confirmCat){ S.confirmCat=true; render(true); return }
       S.confirmCat=false; const before=S.products; S.products=JSON.parse(JSON.stringify(NOUVEAU_CATALOGUE)); S.cart.p={}; render(true);
@@ -2203,9 +2223,9 @@ document.addEventListener('submit',async e=>{
 var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:null,shopAt:null,shopBusy:false};
 /* Produits, catalogues, codes promo et réglages : une seule fiche en ligne (table shop), lue par tous,
    modifiée seulement par l'administrateur. Les prix d'achat sont à part (table shop_private, admin seulement). */
-function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings;
+function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings, caFrom=/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(S.settings.caFrom||'')?S.settings.caFrom:null;
   return {products:S.products.map(p=>({...cleanProduct(p),id:p.id})),cats:S.cats.map(c=>({id:c.id,name:c.name,order:c.order??0,active:c.active!==false})),
-    promos:S.promos.map(x=>({...x})),settings:{deliveryDiscounts:cleanDD(S.settings.deliveryDiscounts),open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,baskets:cleanBaskets(S.settings.baskets)}} }
+    promos:S.promos.map(x=>({...x})),settings:{deliveryDiscounts:cleanDD(S.settings.deliveryDiscounts),open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,caFrom,baskets:cleanBaskets(S.settings.baskets)}} }
 function applyShop(d){
   if(Array.isArray(d.products)&&d.products.length) S.products=d.products.map(x=>({...x})).sort((a,b)=>(a.order??999)-(b.order??999));
   if(Array.isArray(d.cats)&&d.cats.length) S.cats=d.cats.map(x=>({...x}));
