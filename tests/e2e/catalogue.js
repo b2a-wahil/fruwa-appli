@@ -30,7 +30,7 @@ const cookie=async p=>{ const c=p.locator("text=J'ai compris").first(); if(await
   ok((await q('select data from public.shop where id=1'))[0].data.products.length===1,'avant confirmation : la base en ligne n\'a pas changé');
   await p.click(btn); await p.waitForTimeout(900);
   const d=(await q('select data from public.shop where id=1'))[0].data;
-  ok(d.products.length===39,'après confirmation : 39 produits enregistrés en ligne ('+d.products.length+')');
+  ok(d.products.length===await p.evaluate(()=>NOUVEAU_CATALOGUE.length),'après confirmation : tout le catalogue est enregistré en ligne ('+d.products.length+')');
   ok(!d.products.some(x=>x.id==='pomme'),'les anciens produits sont supprimés');
   ok(d.products.every(x=>!(x.pk>0)&&!(x.pp>0)),'aucun prix inventé : tous les prix sont vides');
   ok(['pomme-golden','datte-paquet','ail','concombre-long'].every(id=>d.products.some(x=>x.id===id)),'on retrouve Pomme Golden, Dattes en paquet, Ail, Concombre long');
@@ -38,6 +38,15 @@ const cookie=async p=>{ const c=p.locator("text=J'ai compris").first(); if(await
   // un prix saisi rend le produit visible
   await p.evaluate(()=>{ const x=prod('pomme-golden'); x.pk=290; }); ok(await p.evaluate(()=>visibleProducts().map(x=>x.id).join())==='pomme-golden','dès qu\'un prix est saisi, le produit apparaît dans la boutique');
   ok(await p.evaluate(()=>/<svg/.test(shape(prod('datte-branche')))&&/1 kg/.test(shape(prod('datte-paquet')))),'les dessins s\'affichent (dattes en branche, paquet 1 kg)');
+  // catalogue déjà installé : un produit ajouté plus tard à la liste s'ajoute sans toucher aux autres ni aux prix
+  await p.evaluate(async()=>{ S.products=S.products.filter(x=>x.id!=='poireau'); prod('pomme-golden').pk=290; await cloudShopPush('products'); render(true) });
+  await p.waitForTimeout(300);
+  ok(await p.isVisible('#apView [data-act=catadd]')&&!(await p.isVisible('#apView [data-act=catnew]')),'catalogue déjà installé : bouton « Ajouter » (plus de bouton qui supprime tout)');
+  await p.click('#apView [data-act=catadd]'); await p.waitForTimeout(900);
+  const d2=(await q('select data from public.shop where id=1'))[0].data;
+  ok(d2.products.length===d.products.length&&d2.products.some(x=>x.id==='poireau'),'le produit manquant (Poireau) est ajouté');
+  ok(d2.products.find(x=>x.id==='pomme-golden').pk===290,'le prix déjà saisi (Pomme Golden) est gardé');
+  ok(!(await p.isVisible('#apView [data-act=catadd]')),'tout est installé : le bouton disparaît');
   ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));
   await b.close(); await pool.end(); console.log(fails?`== ${fails} ÉCHEC(S) ==`:'== Nouveau catalogue : tests passés =='); process.exit(fails?1:0);
 })();
