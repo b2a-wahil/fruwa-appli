@@ -47,7 +47,7 @@ async function rest(method,path,params,body,sub,prefer){
   });
 }
 // Branche le faux Supabase sur une page Playwright
-async function attach(page,{url,log=[]}){
+async function attach(page,{url,log=[],prelaunch=false}){
   await page.route(url+'/**',async route=>{
     const rq=route.request(), u=new URL(rq.url()), method=rq.method(), h=await rq.allHeaders();
     const send=(status,obj)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:obj===undefined?'':JSON.stringify(obj)});
@@ -65,6 +65,8 @@ async function attach(page,{url,log=[]}){
       if(u.pathname.startsWith('/rest/v1/')){
         const sub=subOf(h.authorization), data=await rest(method,u.pathname,u.searchParams,body,sub,h.prefer);
         log.push(`${method} ${u.pathname}${u.search}`);
+        // les tests partent d'une boutique déjà ouverte, sauf ceux de l'écran d'attente (prelaunch:true)
+        if(!prelaunch&&method==='GET'&&u.pathname==='/rest/v1/shop') (Array.isArray(data)?data:[data]).forEach(r=>{ if(r&&r.data&&r.data.settings&&!('openAt' in r.data.settings)) r.data.settings.openAt=null });
         const accept=h.accept||'';
         if(accept.includes('vnd.pgrst.object')){ const arr=Array.isArray(data)?data:[data]; if(arr.length!==1) return send(406,{code:'PGRST116',message:'JSON object requested, multiple (or no) rows returned',details:'',hint:null}); return send(200,arr[0]) }
         return send(method==='POST'&&!u.pathname.includes('/rpc/')?201:200,data) }

@@ -608,6 +608,24 @@ body.night:not(.appmode) input,body.night:not(.appmode) select,body.night:not(.a
 body.night:not(.appmode) .demo{background:#2A1E12;color:#F4EFE6}
 body.night:not(.appmode) .bottombar{background:#0F1A14}
 @media print{#siteHeader,#cutoffBar,#siteFooter,#bottombar,.tabs,.noprint,.kpis,.cookie{display:none!important}}
+/* écran d'attente avant l'ouverture */
+body.prelaunch{padding-bottom:0;background:#FBF6EE}
+body.prelaunch #appStage{display:block}
+body.prelaunch #bottombar,body.prelaunch .demo{display:none!important}
+.gate-w{max-width:520px;margin:0 auto;padding:calc(34px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center;min-height:100vh;min-height:100dvh;color:#18261C}
+.gate-logo{width:76px;height:76px;border-radius:20px;box-shadow:0 6px 18px rgba(36,100,56,.25)}
+.gate-wm{font-family:var(--display);font-weight:800;font-size:40px;letter-spacing:-.02em;margin-top:12px;line-height:1}.gate-wm b{color:#246438}.gate-wm i{font-style:normal;color:#E8832A}.gate-wm small{font-family:var(--body);font-size:12px;color:#5B6B5F;font-weight:700;margin-left:3px}
+.gate-k{margin-top:26px;font-size:12px;font-weight:800;letter-spacing:.22em;color:#E8832A}
+.gate-w h1{font-weight:800;font-size:38px;line-height:1.05;letter-spacing:-.02em;margin-top:8px;color:#18261C}.gate-w h1 span{color:#246438}
+.gate-sub{font-size:16px;color:#5B6B5F;margin:12px 0 0;line-height:1.4;max-width:360px}
+.gate-cd{display:flex;gap:10px;margin-top:22px}.gate-cd div{background:#246438;color:#fff;border-radius:16px;width:78px;padding:12px 0}.gate-cd b{display:block;font-family:var(--display);font-size:32px;line-height:1}.gate-cd span{font-size:11px;font-weight:700;letter-spacing:.08em;color:#CFE6D4}
+.gate-prods{display:flex;justify-content:center;margin-top:20px;height:80px}.gate-prods img{width:74px;height:74px;object-fit:contain;margin:0 -4px;filter:drop-shadow(0 4px 4px rgba(0,0,0,.15))}
+.gate-card{margin:18px 0 0;background:#fff;border-radius:20px;padding:10px 18px;width:100%;text-align:left;box-shadow:0 2px 10px rgba(0,0,0,.05);list-style:none}
+.gate-card li{display:flex;gap:10px;align-items:center;padding:9px 0;font-size:15px;font-weight:600}.gate-card li+li{border-top:1px solid #EEE8DD}
+.gate-card li i{flex:0 0 26px;height:26px;border-radius:50%;background:#E6F0E8;color:#246438;font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px}
+.gate-card small{display:block;color:#5B6B5F;font-weight:500;font-size:13px}
+.gate-soc{margin:20px 0 0;font-size:15px;font-weight:700}.gate-soc b{color:#246438}
+.gate-pro{margin:auto 0 0;padding-top:22px;font-size:13px;color:#9AA39C}.gate-pro a,.gate-pro .link{color:#7C877F}
 </style>
 
 <div class="demo"><div class="wrap"><span><span class="sync" id="sync">Mode local</span></span>

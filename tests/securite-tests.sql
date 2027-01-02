@@ -46,7 +46,7 @@ insert into public.shop(id, data) values (1, '{
   "promos":[{"code":"FRUWAETU83","type":"percent","value":10,"active":true,"end":"2027-06-30","cumul":false,"perClient":0},
             {"code":"VIEUX","type":"amount","value":300,"active":true,"end":"2020-01-01","cumul":true},
             {"code":"UNEFOIS","type":"amount","value":200,"active":true,"maxUses":1,"cumul":true}],
-  "settings":{"open":true,"capacity":10,"cutoff":21,"feeMode":"flat","flatFee":399,
+  "settings":{"open":true,"openAt":null,"capacity":10,"cutoff":21,"feeMode":"flat","flatFee":399,
               "baskets":[{"id":"m4","pc":3800,"kg":12,"visible":false},{"id":"f2","pc":1950,"kg":5.5,"visible":true,"set":true}]}}');
 
 \echo '== 2/14. Commandes : prix recalculés par le serveur =='

@@ -77,7 +77,7 @@ const DEFAULT_BASKETS = [
 /* Paniers : valeurs d'exemple ci-dessus, remplacées par ce que l'admin enregistre (Admin → Paniers, stocké dans les réglages). */
 let BASKETS = DEFAULT_BASKETS.map(b=>({...b}));
 const cleanBaskets=list=>(Array.isArray(list)?list:[]).filter(x=>x&&DEFAULT_BASKETS.some(d=>d.id===x.id)).map(x=>({id:x.id,pc:Math.max(0,Math.round(+x.pc||0)),kg:Math.max(0,Math.round((+x.kg||0)*10)/10),comp:String(x.comp||'').slice(0,300),visible:x.visible!==false,set:!!x.set}));
-const DEFAULT_SETTINGS = { deliveryDiscounts:[], open:true, minOrder:0, freeFrom:0, cutoff:21, capacity:10, dayCaps:[null,null,null,null,null,null,null], closed:[], slots:[], baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
+const DEFAULT_SETTINGS = { deliveryDiscounts:[], open:true, openAt:'2027-01-10T23:00:00.000Z', minOrder:0, freeFrom:0, cutoff:21, capacity:10, dayCaps:[null,null,null,null,null,null,null], closed:[], slots:[], baseFee:300, perKm:50, maxFee:0, origin:'Hyères', feeMode:'flat', flatFee:399,
   zones:[{name:'Toulon',cps:['83000','83100','83200']},{name:'La Garde',cps:['83130']},{name:'La Valette-du-Var',cps:['83160']},{name:'La Crau',cps:['83260']},
     {name:'Solliès-Pont',cps:['83210']},{name:'La Farlède',cps:['83210']},{name:'Hyères',cps:['83400']},{name:'La Seyne-sur-Mer',cps:['83500']},
     {name:'Cuers',cps:['83390']},{name:'Le Pradet',cps:['83220']},{name:'Six-Fours-les-Plages',cps:['83140']}] };
@@ -1394,7 +1394,12 @@ function adPaniers(){
 }
 function adReglages(){
   const s=S.settings;
-  return `<div class="panel"><h3>Annonce sur l'accueil de l'appli</h3><p class="small">Un message affiché en haut de l'accueil, pour tous les clients (lancement, fermeture exceptionnelle, nouveauté…). Laissez vide pour ne rien afficher.</p>
+  const oa=openAtMs(), pre=prelaunch(), loc=oa?(d=>{ const z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}` })(new Date(oa)):'';
+  return `<div class="panel"><h3>Ouverture du site</h3>
+    <p class="small">${pre?`<span class="pill">Écran d'attente affiché</span> Avant cette date, les visiteurs du site et de l'appli voient seulement l'écran « Ouverture ${esc(gateDay())} » avec le compte à rebours. Personne ne peut créer de compte ni commander. Vous (connecté à l'Espace pro) voyez le site normal. La boutique s'ouvre toute seule à l'heure indiquée.`:`<span class="pill on">Site ouvert</span> Les clients peuvent commander. Pour réafficher l'écran d'attente, choisissez une date à venir.`}</p>
+    <label class="f" for="oa-dt">Date et heure d'ouverture<input type="datetime-local" id="oa-dt" value="${esc(loc)}"></label>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn green sm" type="button" data-act="openAtSave">Enregistrer la date</button>${pre?'<button class="btn ghost sm" type="button" data-act="openNow">Ouvrir maintenant</button>':''}</div></div>
+  <div class="panel"><h3>Annonce sur l'accueil de l'appli</h3><p class="small">Un message affiché en haut de l'accueil, pour tous les clients (lancement, fermeture exceptionnelle, nouveauté…). Laissez vide pour ne rien afficher.</p>
     <label class="f" for="an-txt">Message (160 caractères maximum)<input type="text" id="an-txt" maxlength="160" value="${esc(s.announce||'')}" placeholder="Ex. Lancement lundi 11 janvier : premières livraisons !"></label>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn green sm" type="button" data-act="announceSave">Afficher</button>${s.announce?'<button class="btn ghost sm" type="button" data-act="announceOff">Retirer l\'annonce</button>':''}</div></div>
   <div class="panel"><h3>Remise à zéro avant le lancement</h3><p class="small">Efface <b>toutes</b> les commandes (${S.orders.length}), leurs avis et leurs codes, et le chiffre d'affaires qui va avec. Les numéros repartent à F-1001. Les clients, produits et réglages ne changent pas. À utiliser pour les commandes de test, <b>avant</b> le lancement : les vraies ventes doivent être gardées 10 ans.</p>
@@ -1845,9 +1850,40 @@ function viewOf(){ const h=(location.hash||'#app').slice(1); if(h==='app') retur
   if(h==='produits'||h==='fruits'||h==='legumes') return ['produits',h]; if(h.startsWith('cat-')) return ['produits',h.slice(4)];
   return [V[h]?h:'accueil',h] }
 function route(){}
+/* ---- écran d'attente avant l'ouverture (settings.openAt) ---- */
+function openAtMs(){ const t=Date.parse(S.settings.openAt||''); return isFinite(t)?t:0 }
+function prelaunch(){ return Date.now()<openAtMs() }
+function gateAllowed(v){ if(staffMe()) return true; if(v==='app'){ const t=AP().tab; return t==='pro'||t==='legal'||t==='admin' } return v==='pro'||v==='admin'||v==='mentions'||v==='cgv'||v==='confidentialite' }
+function gateCount(){ const ms=Math.max(0,openAtMs()-Date.now()), d=Math.floor(ms/864e5), h=Math.floor(ms/36e5)%24, m=Math.floor(ms/6e4)%60, z=n=>String(n).padStart(2,'0');
+  return `<div><b>${z(d)}</b><span>${d>1?'JOURS':'JOUR'}</span></div><div><b>${z(h)}</b><span>HEURES</span></div><div><b>${z(m)}</b><span>MIN</span></div>` }
+function gateDay(){ const t=openAtMs(); try{ return new Date(t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Paris'}) }catch(e){ return '' } }
+function gateView(){ const want=['golden','orange','tomate','batavia','carotte'], withImg=S.products.filter(p=>okImg(p.img));
+  const picks=want.map(w=>withImg.find(p=>norm(p.name).includes(w))).filter(Boolean); const prods=(picks.length>=3?picks:withImg.slice(0,5)).slice(0,5);
+  const day=gateDay(), isApp=route.cur==='app';
+  return `<div class="gate-w">
+    <img class="gate-logo" src="icones/fruwa-icone-512.png" alt="">
+    <div class="gate-wm"><b>FRU</b><i>WA</i><small>by BW</small></div>
+    <div class="gate-k">BIENTÔT</div>
+    <h1>Ouverture<br><span>${esc(day)}</span></h1>
+    <p class="gate-sub">La prise de commande ouvre le ${esc(day)}. Fruits et légumes frais, livrés chez vous à Toulon et ses alentours.</p>
+    <div class="gate-cd" id="gateCd" aria-label="Temps restant avant l'ouverture">${gateCount()}</div>
+    ${prods.length?`<div class="gate-prods" aria-hidden="true">${prods.map(p=>`<img src="${esc(p.img)}" alt="" loading="lazy">`).join('')}</div>`:''}
+    <ul class="gate-card">
+      <li><i>1</i><div>Commandez avant ${esc(String(CUTOFF_H))} h</div></li>
+      <li><i>2</i><div>Livré le lendemain<small>selon les créneaux disponibles</small></div></li>
+      <li><i>3</i><div>Paiement à la livraison<small>espèces ou carte</small></div></li>
+    </ul>
+    <p class="gate-soc">Suivez-nous : <b>@fruwa83</b> sur Instagram et TikTok</p>
+    <p class="gate-pro">${isApp?'<button class="link" type="button" data-act="gatePro">Espace pro</button>':'<a href="#pro">Espace pro</a> · <a href="#mentions">Mentions légales</a>'}</p>
+  </div>` }
+setInterval(()=>{ if(!document.body.classList.contains('prelaunch')) return; if(!prelaunch()){ render(); return } const el=document.getElementById('gateCd'); if(el) el.innerHTML=gateCount() },20000);
 function render(keepScroll){
   migrateAll();
   const [v,arg]=viewOf(); route.cur=v;
+  const gated=prelaunch()&&!gateAllowed(v);
+  document.body.classList.toggle('prelaunch',gated);
+  if(gated){ document.body.classList.remove('appmode'); $('#siteHeader').hidden=true; $('#cutoffBar').hidden=true; $('#siteMain').hidden=true; $('#siteFooter').hidden=true;
+    document.querySelectorAll('[data-view]').forEach(s=>{s.hidden=true;s.innerHTML=''}); $('#appStage').hidden=false; $('#appStage').innerHTML=gateView(); applyTheme(); return }
   const isApp=v==='app';
   document.body.classList.toggle('appmode',isApp);
   $('#siteHeader').hidden=isApp; $('#cutoffBar').hidden=isApp; $('#siteMain').hidden=isApp; $('#siteFooter').hidden=isApp;
@@ -1972,6 +2008,13 @@ document.addEventListener('click',async e=>{
       const before=S.products, top=Math.max(0,...S.products.map(x=>+x.order||0)); S.products=S.products.concat(JSON.parse(JSON.stringify(miss)).map((x,i)=>({...x,order:top+1+i}))); render(true);
       const ok=(typeof CL!=='undefined'&&CL.on)?await cloudShopPush('products'):(save(),true);
       if(ok) toast(`${miss.length} produits ajoutés : saisissez leur prix pour les afficher`); else { S.products=before; render(true) }
+      return }
+    case 'gatePro': AP().tab='pro'; if(location.hash!=='#app'){ save(); location.hash='#app'; return } break;
+    case 'openAtSave': case 'openNow': case 'openAtOff': { const old=S.settings.openAt; let v=null;
+      if(a.dataset.act==='openNow') v=new Date().toISOString();
+      else if(a.dataset.act==='openAtSave'){ const raw=String(document.getElementById('oa-dt')?.value||''); const t=Date.parse(raw); if(!raw||!isFinite(t)){ toast('Choisissez une date et une heure.'); return } v=new Date(t).toISOString() }
+      S.settings.openAt=v; render(true);
+      if(await writeDoc('settings/main',S.settings)) toast(!v||!prelaunch()?'Le site est ouvert : les clients peuvent commander':'Écran d\'attente affiché jusqu\'au '+gateDay()); else { S.settings.openAt=old; render(true) }
       return }
     case 'announceSave': case 'announceOff': { const old=S.settings.announce||''; S.settings.announce=a.dataset.act==='announceOff'?'':String(document.getElementById('an-txt')?.value||'').replace(/\s+/g,' ').trim().slice(0,160); render(true);
       if(await writeDoc('settings/main',S.settings)) toast(S.settings.announce?'Annonce affichée sur l\'accueil':'Annonce retirée'); else { S.settings.announce=old; render(true) }
@@ -2249,9 +2292,9 @@ document.addEventListener('submit',async e=>{
 var CL={sb:null,on:false,user:null,role:null,sent:{},sentProf:'',busy:false,ok:null,shopAt:null,shopBusy:false};
 /* Produits, catalogues, codes promo et réglages : une seule fiche en ligne (table shop), lue par tous,
    modifiée seulement par l'administrateur. Les prix d'achat sont à part (table shop_private, admin seulement). */
-function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings, caFrom=/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(S.settings.caFrom||'')?S.settings.caFrom:null, announce=String(S.settings.announce||'').replace(/\s+/g,' ').trim().slice(0,160);
+function shopPayload(){ const {open,minOrder,freeFrom,cutoff,capacity,dayCaps,closed,slots,zones,baseFee,perKm,maxFee,origin,feeMode,flatFee}=S.settings, caFrom=/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(S.settings.caFrom||'')?S.settings.caFrom:null, announce=String(S.settings.announce||'').replace(/\s+/g,' ').trim().slice(0,160), openAt=/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(S.settings.openAt||'')?S.settings.openAt:null;
   return {products:S.products.map(p=>({...cleanProduct(p),id:p.id})),cats:S.cats.map(c=>({id:c.id,name:c.name,order:c.order??0,active:c.active!==false})),
-    promos:S.promos.map(x=>({...x})),settings:{deliveryDiscounts:cleanDD(S.settings.deliveryDiscounts),open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,caFrom,announce,baskets:cleanBaskets(S.settings.baskets)}} }
+    promos:S.promos.map(x=>({...x})),settings:{deliveryDiscounts:cleanDD(S.settings.deliveryDiscounts),open,minOrder,freeFrom,cutoff,capacity,dayCaps:cleanDayCaps(dayCaps),closed:cleanClosed(closed),slots:cleanSlots(slots),zones,baseFee,perKm,maxFee,origin,feeMode,flatFee,caFrom,announce,openAt,baskets:cleanBaskets(S.settings.baskets)}} }
 function applyShop(d){
   if(Array.isArray(d.products)&&d.products.length) S.products=d.products.map(x=>({...x})).sort((a,b)=>(a.order??999)-(b.order??999));
   if(Array.isArray(d.cats)&&d.cats.length) S.cats=d.cats.map(x=>({...x}));
